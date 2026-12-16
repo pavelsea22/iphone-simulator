@@ -1,22 +1,28 @@
+import {flatIcon} from './ios8'
 import artwork from './icons.json'
-import {year,five,screenHeight,four,ios5,modern,utilities} from './models'
+import {year,six,five,screenHeight,four,ios5,modern,utilities} from './models'
 export function surface(w,h,s=1){
  const a=document.createElement('canvas');a.width=w*s;a.height=h*s
  const c=a.getContext('2d');c.scale(s,s);c.textBaseline='middle'
  return c
 }
-export const c=surface(320,screenHeight,3)
+export const c=six?surface(750,1334):surface(320,screenHeight,3)
+if(six)c.scale(750/320,1334/568)
 export function grad(y,h,...colors){
  const g=c.createLinearGradient(0,y,0,y+h);colors.forEach((v,i)=>g.addColorStop(i/(colors.length-1),v));return g
 }
 export function box(x,y,w,h,f,r=0){c.fillStyle=f;c.beginPath();c.roundRect(x,y,w,h,r);c.fill()}
 export function txt(t,x,y,size=16,f='white',weight=600,align='center',max=315){
- c.fillStyle=f;c.textAlign=align;c.font=weight+' '+size+'px Helvetica,Arial,sans-serif';c.fillText(t,x,y,max)
+ c.fillStyle=f;c.textAlign=align;c.font=weight+' '+size+(six?'px "Helvetica Neue",Helvetica,Arial,sans-serif':'px Helvetica,Arial,sans-serif');c.fillText(t,x,y,max)
 }
 export function dot(x,y,r,f){c.fillStyle=f;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill()}
 export function line(p,f,w=1){c.strokeStyle=f;c.lineWidth=w;c.stroke(new Path2D(p))}
 export function path(p,f){c.fillStyle=f;c.fill(new Path2D(p))}
 export const apps=['Text','Calendar','Photos','Camera','YouTube','Stocks','Maps','Weather','Clock','Calculator','Notes','Settings','Phone','Mail','Safari','iPod','Contacts','iTunes','App Store','Compass','Voice Memos','Utilities','Torch','Dice','Convert','Piano','Reminders','Game Center','Videos','Newsstand','Passbook']
+if(six){
+ apps.push('iBooks','Health','FaceTime','Tips','Podcasts')
+ apps[17]='iTunes Store';apps[21]='Extras'
+}
 if(ios5)apps[15]='Music'
 if(modern)apps[0]='Messages'
 const colors=['25b300 b3ff2a','f00 fff','50b9ff fff','aaa 333','c89661 754426','05245a 1e70bf','b2e98f fff','064dac 4bcaff','171719 000','49494b 111','ffffda ffe134','ddd 666','20a600 b5ff36','006bf9 71e1ff','0868ad 51c8ff','ff7700 ffd233','fff0bd c48953','f866f4 681cb3','58dfff 0046c2','383838 060606','516176 11151f','888 333','fbcb41 d17a04','fc4739 95050a','42cab0 006067','555 111','63544c 211916','e3b959 74400c','50c3eb 0066b4','d7a06a 703811','282828 000000']
@@ -24,7 +30,7 @@ const colors=['25b300 b3ff2a','f00 fff','50b9ff fff','aaa 333','c89661 754426','
 // Use the canvas variants below for designs that changed between releases.
 const tiles=[]
 export const iconsReady=Promise.all(apps.map((name,id)=>{
- if(typeof Image==='undefined'||!artwork[name])return
+ if(six||typeof Image==='undefined'||!artwork[name])return
  if(year===2007&&id===9)return
  if(!four&&id===8)return
  if(!ios5&&[3,10,13,18].includes(id))return
@@ -36,6 +42,7 @@ export const iconsReady=Promise.all(apps.map((name,id)=>{
  })
 }))
 export function icon(i,x,y,d){
+ if(six)return flatIcon(i,x,y,d)
  c.save();c.translate(x,y)
  if(tiles[i]){
   c.beginPath();c.roundRect(0,0,57,57,11);c.clip()

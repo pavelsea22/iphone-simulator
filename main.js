@@ -1,4 +1,4 @@
-import {model,year,five,screenHeight,four,ios5,curved,capacity,serial} from './models'
+import {model,year,six,five,screenHeight,four,ios5,curved,capacity,serial} from './models'
 import * as T from 'three'
 import {surface,c} from './display'
 import {draw,action,hold,swipe,hardware,unlockAudio,toggleAudio,typing} from './os'
@@ -42,7 +42,7 @@ function loft(profiles,mat){
  let g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(index);g.computeVertexNormals()
  return mesh(g,mat)
 }
-const back=five?-2.04:four?-3.75:curved?-6.7:-5.8
+const back=six?-1.34:five?-2.04:four?-3.75:curved?-6.7:-5.8
 const plastic=new T.MeshStandardMaterial({color:0x191a20,roughness:.17})
 if(four){
  // The glass and steel reflect the same fixed studio lights.
@@ -58,7 +58,35 @@ if(four){
  environment.mapping=T.EquirectangularReflectionMapping
  environment.colorSpace=T.SRGBColorSpace
  const steel=new T.MeshStandardMaterial({name:'Stainless steel',color:0xced1d4,metalness:.97,roughness:.24,envMap:environment,envMapIntensity:1.3})
- if(five){
+ if(six){
+  const aluminum=steel.clone()
+  Object.assign(aluminum,{name:'Space gray aluminum',roughness:.46,metalness:.69})
+  aluminum.color.setHex(0x99989a)
+  // Round the aluminum shell into the curved cover glass.
+  const profile=[]
+  for(let j=0;j<=20;j++){
+   const a=-Math.PI/2+j*Math.PI/20,r=3.45*Math.cos(a)
+   profile.push([60.1+2*r,131.2+2*r,7+r,2.11+3.45*Math.sin(a)])
+  }
+  loft(profile.slice(0,15),aluminum)
+  loft(profile.slice(14),new T.MeshStandardMaterial({color:0x08090b,roughness:.16,envMap:environment}))
+  cap(60.1,131.2,7,back,aluminum,true)
+  const band=solid(0x636468)
+  for(const sign of [-1,1]){
+   mesh(new T.BoxGeometry(60.1,1.45,.05),band,0,sign*54,back)
+   for(const side of [-1,1]){
+    const vertices=[],indices=[]
+    profile.slice(0,13).forEach(([w,,,z],i)=>{
+     for(const dy of [-.725,.725])vertices.push(side*(w/2+.025),sign*54+dy,z-.025)
+     const k=i*2
+     if(i)indices.push(k-2,k-1,k,k,k-1,k+1)
+    })
+    const g=new T.BufferGeometry()
+    g.setAttribute('position',new T.Float32BufferAttribute(vertices,3));g.setIndex(indices)
+    band.side=T.DoubleSide;mesh(g,band)
+   }
+  }
+ }else if(five){
   const slate=steel.clone()
   Object.assign(slate,{name:'Slate aluminum',roughness:.39,metalness:.82})
   slate.color.setHex(0x525867)
@@ -117,14 +145,34 @@ if(!four)cap(49.05,103.05,6,back,curved?plastic:silver,true)
 let rear=surface(500,1040,2)
 rear.fillStyle='#191a1e';if(year===2007)rear.fillRect(0,870,500,180)
 rear.fillStyle=year===2007?'#393a3d':year===2008?'#87878a':'#c2c3c7';rear.textAlign='center'
+if(six)rear.fillStyle='#434349'
 rear.font='39px Helvetica';rear.fillText('iPhone',250,722)
 rear.font='12px Helvetica';rear.fillText('Designed by Apple in California   Assembled in China',250,789)
 rear.fillText('Model No: '+serial,250,806)
 rear.font='23px Helvetica';rear.fillText('FCC   CE  0682   ⓘ',250,839)
 if(!four){rear.strokeStyle=rear.fillStyle;rear.beginPath();rear.roundRect(216,744,68,24,5);rear.stroke();rear.font='17px Helvetica';rear.fillText(capacity+'GB',250,757)}
-rear.translate(250,233);rear.scale(1.12,1.12);rear.fill(new Path2D('M0 -32C-36 -51 -65 -14 -43 29C-21 72 -20 43 4 48C24 54 30 58 48 17C25 7 24 -19 42 -30C24 -47 9 -34 0 -32M0 -39Q-1 -64 25 -69Q26 -45 0 -39'))
-cap(49,103,6,back-(five ? .05 : .015),material(rear),true)
+rear.translate(250,six?177:233);rear.scale(1.12,1.12);rear.fill(new Path2D('M0 -32C-36 -51 -65 -14 -43 29C-21 72 -20 43 4 48C24 54 30 58 48 17C25 7 24 -19 42 -30C24 -47 9 -34 0 -32M0 -39Q-1 -64 25 -69Q26 -45 0 -39'))
+cap(49,103,6,back-(six||five ? .05 : .015),material(rear),true)
 const faceH=five?1222:1110, lensY=five?54:47
+if(six){
+ const front=surface(601,1312,2)
+ front.fillStyle='#090a0c';front.fillRect(0,0,601,1312)
+ function detail(x,y,w,h,color){
+  front.beginPath();front.roundRect(x-w/2,y-h/2,w,h,h/2);front.fillStyle=color;front.fill()
+ }
+ detail(300,55,112,16,'#222326');detail(300,55,109,13,'#020203')
+ for(let i=250;i<352;i+=3)for(let j=51;j<61;j+=3)detail(i,j,1,1,'#565656')
+ detail(208,55,23,23,'#010103');detail(208,55,13,13,'#20243b');detail(300,24,11,11,'#151519')
+ const ring=front.createLinearGradient(251,1210,354,1300)
+ ;['#999','#292929','#555','#ddd','#222'].forEach((v,i)=>ring.addColorStop(i/4,v))
+ detail(300,1257,109,109,ring);detail(300,1257,100,100,'#09090b')
+ cap(60.1,131.2,7,5.56,material(front))
+ const rim=mesh(new T.CylinderGeometry(3.7,3.7,.85,64),silver,23.2,59.5,back-.39)
+ rim.rotation.x=Math.PI/2
+ for(const [r,z,m] of [[3.5,.85,dark],[2.3,.87,solid(0x202333)],[1.6,.9,dark],[.83,.92,solid(0x303857)]])circle(23.2,59.5,back-z,r,m)
+ circle(17.7,59.5,back-.06,.65,dark)
+ circle(13.5,59.5,back-.06,2.2,silver);circle(13.5,59.5,back-.09,1.96,solid(0xffedce))
+}else{
 let face=surface(570,faceH,2),gl=face.createLinearGradient(0,0,475,1110)
 ;['#36383c','#15171a','#070708','#131417','#040405'].forEach((v,i)=>gl.addColorStop(i/4,v))
 face.fillStyle=gl;face.fillRect(0,0,570,faceH)
@@ -143,15 +191,16 @@ if(four){
  circle(14,lensY,back-.1,2.3,silver);circle(14,lensY,back-.15,1.8,solid(0xfff5db))
 }
 cap(57,faceH/10,8.5,5.56,material(face))
-const screen=mesh(new T.PlaneGeometry(50,screenHeight*50/320),material(c),0,0,5.59)
+}
+const screen=mesh(new T.PlaneGeometry(six?58.5:50,six?104.05:screenHeight*50/320),material(c),0,0,5.59)
 function circle(x,y,z,r,m,axis='z'){
  let o=mesh(new T.CircleGeometry(r,56),m,x,y,z)
  if(axis==='z')o.rotation.y=Math.PI
  else o.rotation.x=y>0?-Math.PI/2:Math.PI/2
  return o
 }
-for(let [r,m] of [[3.4,chrome],[2.9,dark],[2.15,solid(0x343745)],[1.55,solid(0x0a0e1b)],[.9,solid(0x212845)]])circle(21,lensY,back-.2+r*.04,r,m)
-circle(21.4,lensY+.4,back-.25,.38,solid(0x818ab7))
+if(!six)for(let [r,m] of [[3.4,chrome],[2.9,dark],[2.15,solid(0x343745)],[1.55,solid(0x0a0e1b)],[.9,solid(0x212845)]])circle(21,lensY,back-.2+r*.04,r,m)
+if(!six)circle(21.4,lensY+.4,back-.25,.38,solid(0x818ab7))
 function key(x,y,z,w,h,m,id,side=false){
  let s=new T.Shape(),r=h/2;s.absarc(w/2-r,0,r,-Math.PI/2,Math.PI/2);s.absarc(-w/2+r,0,r,Math.PI/2,1.5*Math.PI)
  let o=mesh(new T.ExtrudeGeometry(s,{depth:.52,bevelThickness:.2,bevelSize:.18,bevelSegments:5}),m,x,y,z)
@@ -159,6 +208,24 @@ function key(x,y,z,w,h,m,id,side=false){
  else o.rotation.x=y>0?-Math.PI/2:Math.PI/2
  o.name=id||'';return o
 }
+let mute,muteMark
+if(six){
+ key(33.45,37,2.1,11,2.3,silver,'power',true).rotation.y=Math.PI/2
+ key(-33.45,36,2.1,10,2.3,silver,'up',true)
+ key(-33.45,23,2.1,10,2.3,silver,'down',true)
+ key(-33.44,49,2,6,3,dark,'mute',true)
+ muteMark=mesh(new T.BoxGeometry(.07,4.9,.8),solid(0xf46b1b),-33.99,49,2.9)
+ mute=key(-33.87,49,2.6,5.6,1.4,silver,'mute',true)
+ key(0,-68.43,2.1,8.3,2.6,dark)
+ for(let j=0;j<6;j++)circle(11+j*2.4,-69.08,2.1,.84,dark,'y')
+ for(const x of [-6.8,6.8,-17])circle(x,-69.09,2.1,.55,dark,'y')
+ for(const [r,m] of [[2.45,silver],[2.05,dark]])circle(-22,-69.16+r*.025,2.1,r,m,'y')
+ const tray=key(33.21,9,2.1,16,2.45,dark,'',true)
+ tray.rotation.y=Math.PI/2;tray.scale.z=.5
+ const sim=key(33.23,9,2.1,15.7,2.15,silver,'',true)
+ sim.rotation.y=Math.PI/2;sim.scale.z=.52
+ mesh(new T.CircleGeometry(.45,24),dark,33.7,3,2.1).rotation.y=Math.PI/2
+}else{
 key(16,five?61.72:57.37,five?1.8:1,10,2.9,chrome,'power')
 if(four){
  for(let y of [21,32]){
@@ -180,8 +247,8 @@ if(four){
  mesh(new T.CircleGeometry(.48,24),dark,29.34,-12.9,.8).rotation.y=Math.PI/2
 }else key(-30.44,26,1,21,3.1,chrome,'volume',true)
 key(four?-29.3:-30.48,44,1,6,3.2,dark,'mute',true)
-const muteMark=mesh(new T.BoxGeometry(.06,4.9,.85),solid(0xf46b1b),four?-29.83:-31.01,44,1.9)
-const mute=key(four?-29.8:-30.98,44,1.6,5.6,1.4,chrome,'mute',true)
+muteMark=mesh(new T.BoxGeometry(.06,4.9,.85),solid(0xf46b1b),four?-29.83:-31.01,44,1.9)
+mute=key(four?-29.8:-30.98,44,1.6,5.6,1.4,chrome,'mute',true)
 if(!four){key(0,56.83,1,18,2.8,dark);key(0,56.87,1,17.7,2.5,silver)
 circle(7,57.65,1,.5,dark,'y')}
 if(five){
@@ -198,13 +265,14 @@ const portY=four?-56.91:-56.9
 key(0,portY,1,22,3.4,chrome);key(0,portY-.1,1,21.4,2.9,dark);key(0,portY-.14,1,18,.6,solid(0x777777))
 for(let j of [-1,1])for(let i=0;i<9;i++)for(let k=-1;k<=1;k++)circle(j*(13.5+i),four?-57.62:-57.54,1+k,.38,dark,'y')
 }
+}
 let zoom=1,panX=0,panY=0,target=null,dirty=true,drag=null,pointers=new Map(),distance
 function resize(){
  let w=innerWidth,h=innerHeight
  renderer.setPixelRatio(Math.min(devicePixelRatio,2.5));renderer.setSize(w,h)
  camera.aspect=w/h
  let available=Math.min(h-(w<620?153:135),h*.792,w*1.55)
- camera.zoom=zoom*available/h*2*305*Math.tan(13*Math.PI/180)/(five?125:116)
+ camera.zoom=zoom*available/h*2*305*Math.tan(13*Math.PI/180)/(six?139:five?125:116)
  camera.setViewOffset(w,h,-panX,(w<620?7:22)-panY,w,h)
  camera.updateProjectionMatrix()
  $('shadow').style.top=(h/2+available*.535-(w<620?7:22))+'px'
@@ -225,7 +293,8 @@ function hit(e){
  if(!h)return {}
  let {x,y,z}=phone.worldToLocal(h.point)
  if(h.object===screen)return {id:'screen',x:h.uv.x*320,y:(1-h.uv.y)*screenHeight}
- if(z>5&&Math.hypot(x,y+(five?53.2:45.7))<7.7)return {id:'home'}
+ if(z>5&&Math.hypot(x,y+(six?60.1:five?53.2:45.7))<7.7)return {id:'home'}
+ if(six)return {id:h.object.name}
  if(h.object.name==='volume'||x<-29&&Math.abs(y-26)<11)return {id:y>26?'up':'down'}
  if(x<-29&&Math.abs(y-44)<4)return {id:'mute'}
  if(y>(five?60:55.7)&&Math.abs(x-16)<6)return {id:'power'}
@@ -286,7 +355,7 @@ function tick(){
   drag.held=hold(drag.x,drag.y)
  }
  let state=draw(drag)
- if(state){screen.material.map.needsUpdate=true;muteMark.visible=state.silent;mute.position.z=state.silent?.35:1.6;dirty=true}
+ if(state){screen.material.map.needsUpdate=true;muteMark.visible=state.silent;mute.position.z=(six?1:0)+(state.silent?.35:1.6);dirty=true}
  if(dirty){
  $('front').classList.toggle('active',Math.abs(phone.quaternion.w)>.999)
  $('back').classList.toggle('active',Math.abs(phone.quaternion.y)>.999)

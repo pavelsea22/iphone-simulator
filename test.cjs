@@ -7,7 +7,7 @@ global.Path2D=class{}
 global.requestAnimationFrame=noop
 global.innerHeight=900;global.innerWidth=1200;global.devicePixelRatio=2;global.addEventListener=noop
 global.document={
- createElement:()=>({getContext:()=>new Proxy({canvas:{},drawImage:img=>{if(img?.name)images.push(img.name)},fill:()=>paints++,stroke:()=>paints++,measureText:s=>({width:s.length*8}),fillText:t=>texts.push(String(t)),createLinearGradient:()=>({addColorStop:noop})},{get:(o,k)=>o[k]??noop})}),
+ createElement:()=>({getContext(){return new Proxy({canvas:this,drawImage:img=>{if(img?.name)images.push(img.name)},fill:()=>paints++,stroke:()=>paints++,measureText:s=>({width:s.length*8}),fillText:t=>texts.push(String(t)),createLinearGradient:()=>({addColorStop:noop})},{get:(o,k)=>o[k]??noop})}}),
  getElementById:id=>elements[id]??={focus:noop,blur:noop,setPointerCapture:noop,style:{},classList:{toggle:noop}},addEventListener:noop
 }
 const main=fs.readFileSync('main.js','utf8').replace(/const renderer=.*/, 'const renderer={setSize:noop,setPixelRatio:noop,render(){scene.updateMatrixWorld();camera.updateMatrixWorld()}}')
@@ -46,7 +46,7 @@ function boot(model){
  new Function('require','noop',script)(require,noop)
  sim=global.simulator
  draw()
- check(0,0,5.59,'screen');check(0,model==='iPhone 5'?-53.2:-45.7,5.56,'home')
+ check(0,0,5.59,'screen');check(0,model==='iPhone 6'?-60.1:model==='iPhone 5'?-53.2:-45.7,5.56,'home')
 }
 function has(label){assert(texts.includes(label),label+' missing in '+texts.join(' '))}
 function longPress(x,y){
@@ -215,6 +215,37 @@ clock+=5000;draw();has('Reminder: check email')
 home();tap(280,310);tap(255,330);has('OFF');home()
 sim.hardware('home',true);enter('Remind me to call home in 5 seconds');home()
 sim.hardware('power');clock+=6000;draw();has('Reminder: call home');has('slide to unlock')
+boot('iPhone 6')
+assert.equal(elements.year.textContent,2014)
+const screenSize=sim.phone.children.find(o=>o.position.z===5.59).material.map.image
+assert.deepEqual([screenSize.width,screenSize.height],[750,1334])
+check(28,50,5.59,'screen')
+sim.phone.rotation.y=-1.2;clock+=1100;sim.tick();check(34,37,2.1,'power')
+sim.phone.rotation.y=1.2;clock+=1100;sim.tick()
+check(-34,36,2.1,'up');check(-34,23,2.1,'down');check(-34,49,2.1,'mute')
+sim.phone.rotation.y=0;clock+=1100;sim.tick();draw()
+for(const label of ['Messages','Health','Passbook','iBooks','iTunes Store','Music','Settings'])has(label)
+assert(!texts.includes('Extras'));checkTile(15,null)
+for(let j=0;j<19;j++){
+ tap(47+75*(j%4),51+75*Math.floor(j/4))
+ assert(!texts.includes('iTunes Store')||j===13)
+ home()
+}
+tap(270,277);has('iBooks');tap(100,88);has('The Night Ferry');home()
+tap(47,349);has('Dashboard');home()
+tap(196,350);tap(100,374);has('iPhone 6  •  Model A1549');home()
+tap(196,350);tap(123,254);has('Manual');tap(275,97);assert(sim.dnd());home()
+sim.swipe({x:140,y:566},{x:140,y:289},true);draw();has('☾');tap(218,331);assert(!sim.dnd())
+home();shade();has('Notifications');tap(73,43);has('Reminders');home()
+next();has('Extras');has('FaceTime');has('Tips');has('Podcasts')
+tap(46,51);tap(40,88);has('Simulated FaceTime');home()
+tap(120,52);has('Next Tip');tap(123,402);has('‹ Back');home()
+tap(197,52);has('Play music preview');home()
+tap(270,52);has('Compass');home();home()
+tap(47,51);tap(40,94);has('iMessage');home()
+sim.hardware('power');draw();sim.hardware('home');draw();has('›  slide to unlock')
+sim.swipe({x:49,y:302},{x:271,y:302},true);draw();has('Health')
+tap(197,278);tap(255,150);tap(255,150);draw();home();has('Torch')
 let thread=[]
 function say(body){
  thread.push({mine:true,body})
@@ -229,5 +260,5 @@ assert.match(say('When?'),/tomorrow at 4 pm/)
 assert.match(say('Do you remember my name?'),/Pavel/)
 say('Cancel it')
 assert.doesNotMatch(say('Remind me'),/coffee|Pike Place/i)
-console.log('All six models, Do Not Disturb, Passbook, Siri, Notification Center, Reminders, Game Center, hardware, original apps, Utilities, downloads, deletion, reinstall, persistence and messaging passed.')
+console.log('All seven models, iOS 8 Home screen, Control Center, Do Not Disturb, Passbook, Siri, Notification Center, Reminders, Game Center, hardware, original apps, Utilities, downloads, deletion, reinstall, persistence and messaging passed.')
 process.exit()
