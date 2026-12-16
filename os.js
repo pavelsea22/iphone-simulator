@@ -1,6 +1,6 @@
 import {parseReminder} from './ios5'
 import {model,version,capacity,serial,year,layout,utilities,four,fourS} from './models'
-import {c,box,txt,line,path,dot,grad,icon,apps,surface} from './display'
+import {c,box,txt,line,path,dot,grad,icon,iconsReady,apps,surface} from './display'
 import {reply,names} from './replies'
 const entry=document.getElementById('entry')
 const storageKey='iphone'+String(year).slice(-2)
@@ -12,6 +12,7 @@ let threads=data.threads||names.map((n,i)=>[{body:['Hey! How’s the new iPhone?
 let reminders=data.reminders||[],dismissed=data.dismissed||[],best=data.best||0,rounds=data.rounds||0
 function save(){try{localStorage[storageKey]=JSON.stringify({threads,unread,notes,pending,installed,reminders,dismissed,best,rounds,lastScore:deadline?data.lastScore:score})}catch{}}
 let app=-1,page=0,chat=-1,locked=false,sleep=false,shutdown=false,powerOff=false,silent=false,vol=10,muted=false,ac,refresh=true,targets=[],input='',focus=false,offset=0,limit=0,slider=0,banner='',expiry=0,alert=-1,animation=0,origin=[0,0],now=new Date(),last=0
+iconsReady.then(()=>{refresh=true})
 let month=new Date(),selected=month.getDate(),photo=-1,photos=[0,1,2,3,4,5],playing=false,track=0,beat=0,stopwatch=0,started=0,call=0,brightness=1,wifi=true,city=0,stock=0,calc='0',operand=0,op='',replace=false
 export function unlockAudio(){try{ac??=new AudioContext();if(ac.state==='suspended')ac.resume()}catch{}}
 export function toggleAudio(){muted=!muted;unlockAudio();tone(750);return muted}
@@ -667,7 +668,7 @@ function extraApp(){
  if(four)row(183,'FaceTime','Simulated video call',()=>{open(12,2);input=names[j];call=Date.now()})
  }break
  case 17:
- bar('iTunes',null,null,'iPod',()=>open(15))
+ bar('iTunes',null,null,apps[15],()=>open(15))
  music.forEach((s,j)=>row(65+j*60,s,playing&&track===j?'Playing • Tap to pause':'iPhone Sessions • Preview',()=>{
  if(playing&&track===j)playing=false
  else{track=j;beat=0;playing=true}

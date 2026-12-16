@@ -1,5 +1,5 @@
 const fs=require('fs'),cp=require('child_process'),assert=require('node:assert/strict')
-let paints=0,texts=[],elements={},noop=()=>{},clock=Date.now()
+let images=[],paints=0,texts=[],elements={},noop=()=>{},clock=Date.now()
 Date.now=()=>clock
 const epoch=clock;global.performance={now:()=>clock-epoch}
 global.localStorage={}
@@ -7,7 +7,7 @@ global.Path2D=class{}
 global.requestAnimationFrame=noop
 global.innerHeight=900;global.innerWidth=1200;global.devicePixelRatio=2;global.addEventListener=noop
 global.document={
- createElement:()=>({getContext:()=>new Proxy({canvas:{},fill:()=>paints++,stroke:()=>paints++,measureText:s=>({width:s.length*8}),fillText:t=>texts.push(String(t)),createLinearGradient:()=>({addColorStop:noop})},{get:(o,k)=>o[k]??noop})}),
+ createElement:()=>({getContext:()=>new Proxy({canvas:{},drawImage:img=>{if(img?.name)images.push(img.name)},fill:()=>paints++,stroke:()=>paints++,measureText:s=>({width:s.length*8}),fillText:t=>texts.push(String(t)),createLinearGradient:()=>({addColorStop:noop})},{get:(o,k)=>o[k]??noop})}),
  getElementById:id=>elements[id]??={focus:noop,blur:noop,setPointerCapture:noop,style:{},classList:{toggle:noop}},addEventListener:noop
 }
 const main=fs.readFileSync('main.js','utf8').replace(/const renderer=.*/, 'const renderer={setSize:noop,setPixelRatio:noop,render(){scene.updateMatrixWorld();camera.updateMatrixWorld()}}')
@@ -57,10 +57,31 @@ function longPress(x,y){
  elements.view.onpointerup(event);draw()
 }
 function next(){sim.swipe({x:270,y:220},{x:55,y:220},true);draw()}
+// Exercise the embedded image path as well as the canvas fallbacks tested above.
+const artwork=require('./icons.json')
+global.Image=class{
+ set src(url){
+  const data=url.split(',')[1]
+  this.name=Object.keys(artwork).find(k=>artwork[k]===data)
+  assert(this.name)
+  const jpeg=Buffer.from(data,'base64')
+  assert.equal(jpeg.readUInt16BE(0),0xffd8)
+  assert.equal(jpeg.readUInt16BE(jpeg.length-2),0xffd9)
+  this.onload()
+ }
+}
+function checkTile(id,name){
+ images=[]
+ sim.icon(id,0,0,new Date())
+ assert.deepEqual(images,name?[name]:[])
+}
 boot('iPhone')
+checkTile(0,null);checkTile(9,null);checkTile(15,null);checkTile(12,'Phone')
 assert(!texts.includes('App Store'))
 for(const model of ['iPhone 3G','iPhone 3GS','iPhone 4']){
  boot(model)
+ checkTile(15,null);checkTile(9,'Calculator')
+ checkTile(0,model==='iPhone 3G'?null:'Messages')
  // Sample outside the transparent rear lettering layer.
  const rearRay=new T.Raycaster(new T.Vector3(26,0,-100),new T.Vector3(0,0,1))
  const rear=rearRay.intersectObjects(sim.phone.children)[0].object.material
@@ -123,6 +144,7 @@ function shade(){sim.swipe({x:150,y:10},{x:150,y:320},true);draw()}
 function enter(value){input.value=value;input.oninput();sim.typing({key:'Enter',preventDefault:noop});draw()}
 boot('iPhone 4');shade();assert(!texts.includes('Notification Center'))
 boot('iPhone 4S')
+checkTile(15,'Music');checkTile(26,'Reminders');checkTile(27,'Game Center')
 for(const label of ['Messages','Reminders','Game Center','Newsstand','Videos','Music'])has(label)
 tap(280,310);has('iOS 5.0  •  16 GB');home()
 tap(120,225);tap(275,41);enter('Pick up the groceries');has('Pick up the groceries')
