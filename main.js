@@ -1,0 +1,204 @@
+import {model,year,four,curved,capacity} from './models'
+import * as T from 'three'
+import {surface,c} from './display'
+import {draw,action,swipe,hardware,unlockAudio,toggleAudio,typing} from './os'
+const $=id=>document.getElementById(id),view=$('view'),scene=new T.Scene(),camera=new T.PerspectiveCamera(26,1,1,900)
+$('model').value=model
+$('year').textContent=year
+document.title=model+' · '+year
+$('model').onchange=e=>{if(e.target.value!==model)location.search='?model='+encodeURIComponent(e.target.value)}
+const renderer=new T.WebGLRenderer({canvas:view,antialias:true,alpha:true})
+const phone=new T.Group();scene.add(phone);camera.position.z=310
+function mesh(g,m,x=0,y=0,z=0){
+ let o=new T.Mesh(g,m);phone.add(o);o.position.set(x,y,z);return o
+}
+const solid=color=>new T.MeshBasicMaterial({color})
+const chrome=new T.ShaderMaterial({
+ vertexShader:'varying vec3 n,v;void main(){vec4 p=modelViewMatrix*vec4(position,1.);v=p.xyz;n=normalMatrix*normal;gl_Position=projectionMatrix*p;}',
+ fragmentShader:`varying vec3 n,v;void main(){
+ vec3 r=reflect(normalize(v),normalize(n));
+ float a=r.y+.27*r.x+.12*r.z;
+ float b=.26+.15*r.y+.14*sin(13.*a)+.11*sin(26.*a);
+ b+=.66*smoothstep(.56,.64,abs(r.x+.24*r.y))+.7*smoothstep(.76,.8,abs(r.y));
+ b+=.65*smoothstep(.2,.23,a)*(1.-smoothstep(.3,.42,a));
+ b*=1.-.9*smoothstep(-.13,-.1,a)*(1.-smoothstep(-.05,.01,a));
+ gl_FragColor=vec4(vec3(.98,1.,1.03)*b,1.);
+ }`
+})
+const silver=new T.MeshStandardMaterial({color:0xbfc0bf,roughness:.55}),black=new T.MeshStandardMaterial({color:0x17181b}),dark=solid(0x09090a)
+scene.add(new T.HemisphereLight(0xffffff,0xcecfda,1.65))
+let light=new T.DirectionalLight(0xffffff,2.2);light.position.set(-5,8,9);scene.add(light)
+// Rounded perimeter lofts in millimeters
+function loft(profiles,mat){
+ let pos=[],uv=[],index=[],N=100
+ profiles.forEach(([w,h,r,z],k)=>{
+ for(let j=0;j<N;j++){
+ let q=Math.floor(j/25),a=(q+j%25/24)*Math.PI/2
+ let x=(q===0||q===3?1:-1)*(w/2-r)+r*Math.cos(a),y=(q<2?1:-1)*(h/2-r)+r*Math.sin(a)
+ pos.push(x,y,z);uv.push(x/w+.5,y/h+.5)
+ if(k){let b=k*N+j,t=k*N+(j+1)%N;index.push(b-N,t-N,b,t-N,t,b)}
+ }
+ })
+ let g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(index);g.computeVertexNormals()
+ return mesh(g,mat)
+}
+const back=four?-3.75:curved?-6.7:-5.8
+const plastic=new T.MeshStandardMaterial({color:0x191a20,roughness:.17})
+if(four){
+ loft([[57,111,8.5,back],[57,111,8.5,-3],[58.6,115.2,9.5,-2.9],[58.6,115.2,9.5,4.5],[57,111,8.5,4.6],[57,111,8.5,5.56]],silver)
+ cap(57,111,8.5,back,dark,true)
+}else{
+if(curved)loft([[49,103,6,back],[54,108,8,-6.2],[59,113,10,-4.8],[61,115,10.5,-2],[61,115,10.5,3.3]],plastic)
+else loft([[49,103,6,-5.8],[52,106,7,-5.6],[55,109,8,-5],[58,112,9,-3.7],[60,114,10,-2],[61,115,10.5,0],[61,115,10.5,3.3]],silver)
+silver.onBeforeCompile=s=>{s.vertexShader='varying float height;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nheight=position.y;');s.fragmentShader='varying float height;\n'+s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\nif(height < -35.)diffuseColor.rgb=vec3(.009,.010,.014);')}
+loft([[61,115,10.5,3.25],[61.1,115.1,10.55,3.52]],dark)
+loft([[61.1,115.1,10.55,3.52],[61.25,115.25,10.6,4],[61,115,10.5,4.7],[60.5,114.5,10.25,5.22],[59.6,113.6,9.8,5.65],[58.6,112.6,9.3,5.8],[57.2,111.2,8.6,5.72],[56.7,110.7,8.35,5.55]],chrome)
+}
+function cap(w,h,r,z,m,reverse=false){
+ let s=new T.Shape();s.moveTo(w/2,h/2-r)
+ for(let j=0;j<4;j++)s.absarc((j===0||j===3?1:-1)*(w/2-r),(j<2?1:-1)*(h/2-r),r,j*Math.PI/2,(j+1)*Math.PI/2)
+ let g=new T.ShapeGeometry(s,24),p=g.attributes.position
+ for(let i=0;i<p.count;i++)g.attributes.uv.setXY(i,p.getX(i)/w+.5,p.getY(i)/h+.5)
+ let o=mesh(g,m,0,0,z);if(reverse)o.rotation.y=Math.PI;return o
+}
+function material(ctx){
+ let map=new T.CanvasTexture(ctx.canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=8
+ return new T.MeshBasicMaterial({map,transparent:true})
+}
+if(!four)cap(49.05,103.05,6,back,curved?plastic:silver,true)
+let rear=surface(500,1040,2)
+rear.fillStyle='#191a1e';if(year===2007)rear.fillRect(0,870,500,180)
+rear.fillStyle=year===2007?'#393a3d':year===2008?'#87878a':'#c2c3c7';rear.textAlign='center'
+rear.font='39px Helvetica';rear.fillText('iPhone',250,722)
+rear.font='12px Helvetica';rear.fillText('Designed by Apple in California   Assembled in China',250,789)
+rear.fillText('Model No: A1203     FCC ID: BCGA1203     IC: 579C-A1203',250,806)
+rear.font='23px Helvetica';rear.fillText('FCC   CE  0682   ⓘ',250,839)
+if(!four){rear.strokeStyle=rear.fillStyle;rear.beginPath();rear.roundRect(216,744,68,24,5);rear.stroke();rear.font='17px Helvetica';rear.fillText(capacity+'GB',250,757)}
+rear.translate(250,233);rear.scale(1.12,1.12);rear.fill(new Path2D('M0 -32C-36 -51 -65 -14 -43 29C-21 72 -20 43 4 48C24 54 30 58 48 17C25 7 24 -19 42 -30C24 -47 9 -34 0 -32M0 -39Q-1 -64 25 -69Q26 -45 0 -39'))
+cap(49,103,6,back-.015,material(rear),true)
+let face=surface(570,1110,2),gl=face.createLinearGradient(0,0,475,1110)
+;['#36383c','#15171a','#070708','#131417','#040405'].forEach((v,i)=>gl.addColorStop(i/4,v))
+face.fillStyle=gl;face.fillRect(0,0,570,1110)
+function pill(x,y,w,h,r,color){face.fillStyle=color;face.beginPath();face.roundRect(x-w/2,y-h/2,w,h,r);face.fill()}
+pill(285,93,118,22,11,'#555');pill(285,91,116,21,11,'#030304')
+for(let i=-50;i<=50;i+=3)for(let j=-5;j<6;j+=3)pill(285+i,93+j,1.3,1.3,.6,'#484848')
+let hg=face.createLinearGradient(285,945,285,1079);hg.addColorStop(0,'#020203');hg.addColorStop(.58,'#09090a');hg.addColorStop(1,'#4a4a4d')
+pill(285,1012,136,136,68,'#000');pill(285,1012,131,131,66,hg);face.strokeStyle='#bbb';face.lineWidth=4;face.beginPath();face.roundRect(260,987,50,50,11);face.stroke()
+pill(285,555,510,760,3,'#020204')
+if(four){
+ pill(188,93,25,25,13,'#030305');pill(188,93,13,13,7,'#262b40')
+ circle(14,47,back-.1,2.3,silver);circle(14,47,back-.15,1.8,solid(0xfff5db))
+}
+cap(57,111,8.5,5.56,material(face))
+const screen=mesh(new T.PlaneGeometry(50,75),material(c),0,0,5.59)
+function circle(x,y,z,r,m,axis='z'){
+ let o=mesh(new T.CircleGeometry(r,56),m,x,y,z)
+ if(axis==='z')o.rotation.y=Math.PI
+ else o.rotation.x=y>0?-Math.PI/2:Math.PI/2
+ return o
+}
+for(let [r,m] of [[3.4,chrome],[2.9,dark],[2.15,solid(0x343745)],[1.55,solid(0x0a0e1b)],[.9,solid(0x212845)]])circle(21,47,back-.2+r*.04,r,m)
+circle(21.4,47.4,back-.25,.38,solid(0x818ab7))
+function key(x,y,z,w,h,m,id,side=false){
+ let s=new T.Shape(),r=h/2;s.absarc(w/2-r,0,r,-Math.PI/2,Math.PI/2);s.absarc(-w/2+r,0,r,Math.PI/2,1.5*Math.PI)
+ let o=mesh(new T.ExtrudeGeometry(s,{depth:.52,bevelThickness:.2,bevelSize:.18,bevelSegments:5}),m,x,y,z)
+ if(side)o.rotation.set(0,-Math.PI/2,Math.PI/2)
+ else o.rotation.x=y>0?-Math.PI/2:Math.PI/2
+ o.name=id||'';return o
+}
+key(16,57.37,1,10,2.9,chrome,'power')
+if(four){
+ for(let y of [21,32])key(-29.3,y,1,5,5,silver,'volume',true)
+}else key(-30.44,26,1,21,3.1,chrome,'volume',true)
+key(four?-29.3:-30.48,44,1,6,3.2,dark,'mute',true)
+const mute=key(four?-29.8:-30.98,44,1.6,5.6,1.4,chrome,'mute',true)
+if(!four){key(0,56.83,1,18,2.8,dark);key(0,56.87,1,17.7,2.5,silver)
+circle(7,57.65,1,.5,dark,'y')}
+for(let [r,m] of [[2.8,chrome],[2.25,dark],[1.83,solid(0x222222)],[1.65,dark]])circle(-18,57.68-r*.05,1,r,m,'y')
+key(0,-56.9,1,22,3.4,chrome);key(0,-57,1,21.4,2.9,dark);key(0,-57.04,1,18,.6,solid(0x777777))
+for(let j of [-1,1])for(let i=0;i<9;i++)for(let k=-1;k<=1;k++)circle(j*(13.5+i),-57.54,1+k,.38,dark,'y')
+let zoom=1,panX=0,panY=0,target=null,dirty=true,drag=null,pointers=new Map(),distance
+function resize(){
+ let w=innerWidth,h=innerHeight
+ renderer.setPixelRatio(Math.min(devicePixelRatio,2.5));renderer.setSize(w,h)
+ camera.aspect=w/h
+ let available=Math.min(h-(w<620?153:135),h*.792,w*1.55)
+ camera.zoom=zoom*available/h*2*305*Math.tan(13*Math.PI/180)/116
+ camera.setViewOffset(w,h,-panX,(w<620?7:22)-panY,w,h)
+ camera.updateProjectionMatrix()
+ $('shadow').style.top=(h/2+available*.535-(w<620?7:22))+'px'
+ $('shadow').style.opacity=zoom>1.1||panY?0:1
+ $('percent').textContent=Math.round(zoom*100)+'%';dirty=true
+}
+globalThis.addEventListener('resize',resize);resize()
+function scale(n){zoom=Math.max(.55,Math.min(2.7,n));resize()}
+function goto(rear){target=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),rear?Math.PI:0);panX=panY=0;resize()}
+$('front').onclick=()=>goto(false);$('back').onclick=()=>goto(true);$('reset').onclick=()=>{scale(1);goto(false)}
+$('less').onclick=()=>scale(zoom-.15);$('more').onclick=()=>scale(zoom+.15)
+$('sound').onclick=()=>{let off=toggleAudio();$('waves').setAttribute('d',off?'M16 9l6 6m0 -6l-6 6':'M16 8q4 4 0 8M19 5q7 7 0 14');$('sound').title=off?'Enable audio':'Mute audio'}
+const ray=new T.Raycaster()
+function hit(e){
+ ray.setFromCamera({x:e.clientX/innerWidth*2-1,y:1-e.clientY/innerHeight*2},camera)
+ let h=ray.intersectObjects(phone.children)[0]
+ if(!h)return {}
+ let {x,y,z}=phone.worldToLocal(h.point)
+ if(h.object===screen)return {id:'screen',x:h.uv.x*320,y:(1-h.uv.y)*480}
+ if(z>5&&Math.hypot(x,y+45.7)<7.7)return {id:'home'}
+ if(h.object.name==='volume'||x<-29&&Math.abs(y-26)<11)return {id:y>26?'up':'down'}
+ if(x<-29&&Math.abs(y-44)<4)return {id:'mute'}
+ if(y>55.7&&Math.abs(x-16)<6)return {id:'power'}
+ return {id:h.object.name}
+}
+function pinch(){let [a,b]=pointers.values();return Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)}
+view.oncontextmenu=e=>e.preventDefault()
+view.onwheel=e=>{e.preventDefault();scale(zoom*Math.exp(-e.deltaY*.0015))}
+view.onpointerdown=e=>{
+ e.preventDefault();
+ unlockAudio();pointers.set(e.pointerId,e);view.setPointerCapture(e.pointerId)
+ if(pointers.size>1){distance=pinch();drag=null;return}
+ drag={...hit(e),start:e,last:e,time:performance.now(),pan:e.button!==0}
+}
+view.onpointermove=e=>{
+ if(!pointers.has(e.pointerId)){view.style.cursor=hit(e).id?'pointer':'grab';return}
+ pointers.set(e.pointerId,e)
+ if(pointers.size===2){let d=pinch();scale(zoom*d/distance);distance=d;return}
+ if(!drag)return
+ let dx=e.clientX-drag.last.clientX,dy=e.clientY-drag.last.clientY
+ if(Math.hypot(e.clientX-drag.start.clientX,e.clientY-drag.start.clientY)>4)drag.moved=true
+ if(!drag.moved)return
+ drag.last=e
+ if(drag.pan){panX+=dx;panY+=dy;resize()}
+ else if(drag.id==='screen'){swipe(drag,hit(e),false)}
+ else{
+ target=null;phone.quaternion.premultiply(new T.Quaternion().setFromEuler(new T.Euler(...(e.shiftKey?[0,0,dx*.01]:[dy*.009,dx*.009,0]))));dirty=true
+ }
+}
+view.onpointerup=e=>{
+ pointers.delete(e.pointerId)
+ if(!drag)return
+ if(!drag.pan){
+ if(drag.id==='screen'){if(drag.moved)swipe(drag,hit(e),true);else action(drag.x,drag.y)}
+ else if(!drag.moved&&drag.id)hardware(drag.id,performance.now()-drag.time>900)
+ }
+ drag=null
+}
+view.onpointercancel=e=>{pointers.delete(e.pointerId);drag=null}
+document.addEventListener('keydown',e=>{
+ if(e.target===$('model')||e.metaKey||e.ctrlKey||document.querySelector('dialog').open)return
+ unlockAudio()
+ if(typing(e))return
+ const id=({h:'home',Escape:'home',p:'power',m:'mute','+':'up','=':'up','-':'down'})[e.key]
+ if(id)hardware(id)
+})
+function tick(){
+ if(target){phone.quaternion.slerp(target,.19);if(phone.quaternion.angleTo(target)<.001){phone.quaternion.copy(target);target=null}dirty=true}
+ let state=draw()
+ if(state){screen.material.map.needsUpdate=true;mute.position.z=state.silent?.35:1.6;dirty=true}
+ if(dirty){
+ $('front').classList.toggle('active',Math.abs(phone.quaternion.w)>.999)
+ $('back').classList.toggle('active',Math.abs(phone.quaternion.y)>.999)
+ renderer.render(scene,camera);dirty=false
+ }
+ requestAnimationFrame(tick)
+}
+tick()
