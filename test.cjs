@@ -158,7 +158,7 @@ shade();has('Notification Center');has('buy milk');tap(100,202);has('My List');h
 tap(30,146);home();boot('iPhone 4S');shade();has('No New Notifications')
 sim.swipe({x:150,y:460},{x:150,y:63},true);draw();assert(!texts.includes('Notification Center'))
 sim.hardware('home',true);enter('Text Maya hello');has('Maya');assert.equal(input.value,'hello')
-tap(278,460);home();clock+=6000;draw();shade();has('Maya • Messages');tap(290,204);has('No New Notifications')
+sim.action(278,460);home();clock+=6000;draw();shade();has('Maya • Messages');tap(290,204);has('No New Notifications')
 home();tap(280,222);has('Game Center');tap(160,190);has('Score  0');tap(160,286);has('Score  1')
 clock+=16000;draw();has('Last score  1     Best  1');tap(230,442);has('★  First star  •  1')
 boot('iPhone 4S');tap(280,222);has('Last score  1     Best  1');home()
@@ -182,6 +182,17 @@ assert(!texts.includes('YouTube'))
 check(0,43,5.59,'screen');check(0,-43,5.59,'screen')
 const side=new T.Raycaster(new T.Vector3(100,18,0),new T.Vector3(-1,0,0))
 assert.equal(side.intersectObjects(sim.phone.children)[0].object.material.name,'Slate aluminum')
+// Trace oblique rays across both seams. Each point should have just one
+// opaque rear surface, even underneath the transparent lettering.
+for(const slope of [-.8,0,.8]){
+ for(const x of [-26,-8,4,25])for(const y of [-52,-47.01,-46.99,-22,5,46.99,47.01,52]){
+  const direction=new T.Vector3(slope,.17,1).normalize()
+  const origin=new T.Vector3(x,y,-2.04).addScaledVector(direction,-100)
+  const hits=new T.Raycaster(origin,direction).intersectObjects(sim.phone.children)
+   .filter(h=>!h.object.material.transparent&&h.point.z < -1.9)
+  assert.deepEqual(hits.map(h=>h.object.material.name),[Math.abs(y)>47?'Black glass':'Slate aluminum'])
+ }
+}
 tap(280,140);has('Pacific Air');tap(140,115);has('Sample pass');home()
 tap(39,392);has('Calculator');home()
 tap(280,515);has('Songs');home()

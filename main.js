@@ -67,9 +67,22 @@ if(four){
   loft([[57.2,122.4,8.8,back],low],bevel)
   loft([low,high],slate)
   loft([high,[57,122.2,8.7,5.56]],bevel)
-  cap(57.2,122.4,8.8,back,new T.MeshPhysicalMaterial({color:0x08090c,roughness:.14,envMap:environment}),true)
-  const panel=mesh(new T.PlaneGeometry(57.2,94),slate,0,0,back-.01)
-  panel.rotation.y=Math.PI
+  // Glass ends and aluminum meet edge to edge. Overlapping rear faces
+  // fight for depth precision when the phone is tilted.
+  const glass=new T.MeshPhysicalMaterial({name:'Black glass',color:0x08090c,roughness:.14,envMap:environment})
+  const [width,height,radius]=[57.2,122.4,8.8],seam=47
+  const edge=width/2,cornerY=height/2-radius
+  const end=new T.Shape()
+  end.moveTo(-edge,seam);end.lineTo(edge,seam)
+  end.absarc(edge-radius,cornerY,radius,0,Math.PI/2)
+  end.absarc(radius-edge,cornerY,radius,Math.PI/2,Math.PI)
+  end.closePath()
+  const insert=new T.ShapeGeometry(end,24)
+  for(const angle of [0,Math.PI]){
+   const strip=mesh(insert,glass,0,0,back)
+   strip.rotation.set(0,Math.PI,angle)
+  }
+  mesh(new T.PlaneGeometry(width,2*seam),slate,0,0,back).rotation.y=Math.PI
  }else{
  // Separate the bevels so their normals don't bend the flat sides.
  const lower=[58.6,115.2,9.5,-2.7],upper=[58.6,115.2,9.5,4.3]
