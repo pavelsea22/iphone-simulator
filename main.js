@@ -1,4 +1,4 @@
-import {model,year,four,curved,capacity,serial} from './models'
+import {model,year,four,fourS,curved,capacity,serial} from './models'
 import * as T from 'three'
 import {surface,c} from './display'
 import {draw,action,hold,swipe,hardware,unlockAudio,toggleAudio,typing} from './os'
@@ -136,7 +136,9 @@ if(four){
  }
  // Insulating breaks in the GSM frame and a recessed micro-SIM tray.
  for(let x of [-29.3,29.3])mesh(new T.BoxGeometry(.04,1.15,7.04),dark,x,-35,.8)
- mesh(new T.BoxGeometry(1.15,.04,7.04),dark,-11,57.6,.8)
+ if(fourS){
+  for(let x of [-29.3,29.3])mesh(new T.BoxGeometry(.04,1.15,7.04),dark,x,48,.8)
+ }else mesh(new T.BoxGeometry(1.15,.04,7.04),dark,-11,57.6,.8)
  const tray=new T.Shape()
  tray.absarc(0,7,1.55,0,Math.PI)
  tray.absarc(0,-7,1.55,Math.PI,2*Math.PI)
@@ -193,7 +195,7 @@ view.onwheel=e=>{e.preventDefault();scale(zoom*Math.exp(-e.deltaY*.0015))}
 view.onpointerdown=e=>{
  e.preventDefault();
  unlockAudio();pointers.set(e.pointerId,e);view.setPointerCapture(e.pointerId)
- if(pointers.size>1){distance=pinch();drag=null;return}
+ if(pointers.size>1){distance=pinch();cancelDrag();return}
  drag={...hit(e),start:e,last:e,time:performance.now(),pan:e.button!==0}
 }
 view.onpointermove=e=>{
@@ -220,20 +222,28 @@ view.onpointerup=e=>{
  }
  drag=null
 }
-view.onpointercancel=e=>{pointers.delete(e.pointerId);drag=null}
+function cancelDrag(){
+ if(drag?.lastY!==undefined)swipe(drag,{y:drag.y},true)
+ drag=null
+}
+view.onpointercancel=e=>{pointers.delete(e.pointerId);cancelDrag()}
 document.addEventListener('keydown',e=>{
  if(e.target===$('model')||e.metaKey||e.ctrlKey||document.querySelector('dialog').open)return
  unlockAudio()
  if(typing(e))return
+ if(fourS&&e.key.toLowerCase()==='s'&&!e.repeat){hardware('home',true);return}
  const id=({h:'home',Escape:'home',p:'power',m:'mute','+':'up','=':'up','-':'down'})[e.key]
  if(id)hardware(id)
 })
 function tick(){
  if(target){phone.quaternion.slerp(target,.19);if(phone.quaternion.angleTo(target)<.001){phone.quaternion.copy(target);target=null}dirty=true}
+ if(fourS&&drag?.id==='home'&&!drag.pan&&!drag.moved&&!drag.held&&performance.now()-drag.time>=750){
+  drag.held=true;hardware('home',true)
+ }
  if(drag?.id==='screen'&&!drag.pan&&!drag.moved&&drag.held===undefined&&performance.now()-drag.time>=600){
   drag.held=hold(drag.x,drag.y)
  }
- let state=draw()
+ let state=draw(drag)
  if(state){screen.material.map.needsUpdate=true;muteMark.visible=state.silent;mute.position.z=state.silent?.35:1.6;dirty=true}
  if(dirty){
  $('front').classList.toggle('active',Math.abs(phone.quaternion.w)>.999)

@@ -1,4 +1,5 @@
-import {model,version,capacity,serial,year,layout,utilities,four} from './models'
+import {parseReminder} from './ios5'
+import {model,version,capacity,serial,year,layout,utilities,four,fourS} from './models'
 import {c,box,txt,line,path,dot,grad,icon,apps,surface} from './display'
 import {reply,names} from './replies'
 const entry=document.getElementById('entry')
@@ -8,7 +9,8 @@ let data={}
 try{data=JSON.parse(localStorage[storageKey]||'{}')}catch{}
 let installed=year===2007?[]:(data.installed||[]).filter(id=>catalog.includes(id))
 let threads=data.threads||names.map((n,i)=>[{body:['Hey! How’s the new iPhone?','Want to take photos this weekend?','Pizza tonight?'][i]}]),unread=data.unread||[0,0,0],notes=data.notes||[],pending=data.pending||[]
-function save(){try{localStorage[storageKey]=JSON.stringify({threads,unread,notes,pending,installed})}catch{}}
+let reminders=data.reminders||[],dismissed=data.dismissed||[],best=data.best||0,rounds=data.rounds||0
+function save(){try{localStorage[storageKey]=JSON.stringify({threads,unread,notes,pending,installed,reminders,dismissed,best,rounds,lastScore:deadline?data.lastScore:score})}catch{}}
 let app=-1,page=0,chat=-1,locked=false,sleep=false,shutdown=false,powerOff=false,silent=false,vol=10,muted=false,ac,refresh=true,targets=[],input='',focus=false,offset=0,limit=0,slider=0,banner='',expiry=0,alert=-1,animation=0,origin=[0,0],now=new Date(),last=0
 let month=new Date(),selected=month.getDate(),photo=-1,photos=[0,1,2,3,4,5],playing=false,track=0,beat=0,stopwatch=0,started=0,call=0,brightness=1,wifi=true,city=0,stock=0,calc='0',operand=0,op='',replace=false
 export function unlockAudio(){try{ac??=new AudioContext();if(ac.state==='suspended')ac.resume()}catch{}}
@@ -24,7 +26,7 @@ function notify(s,i=-1){volumeUntil=0;banner=s;alert=i;expiry=Date.now()+(i<0?12
 function receive(p){
  let i=p.i,t=threads[i],body=reply(i,p.body,t)
  t.push({body});pending=pending.filter(q=>q!==p)
- if(app!==0||chat!==i||sleep||locked){unread[i]++;if(!powerOff)notify(names[i]+': '+body,i)}
+ if(app!==0||chat!==i||sleep||locked||center){unread[i]++;if(!powerOff)notify(names[i]+': '+body,i)}
  else offset=0
  if(!powerOff)[659,880,1109].forEach((n,k)=>tone(n,.42,k*.115))
  refresh=true;save()
@@ -47,10 +49,16 @@ entry.onblur=()=>{focus=false;refresh=true}
 export function typing(e){
  if(!focus)return false
  if(e.key==='Escape'){blur();return true}
- if(e.key==='Enter'){e.preventDefault();if(app===0)send();else if(app===14){page=1;blur()}else if(app===10){entry.value+=' ';entry.oninput()}refresh=true}
+ if(e.key==='Enter'){e.preventDefault();if(app===siriId)askSiri();else if(app===26&&page)saveReminder();else if(app===0)send();else if(app===14){page=1;blur()}else if(app===10){entry.value+=' ';entry.oninput()}refresh=true}
  return true
 }
 function open(i,p=0){
+ center=false
+ if(app===siriId)stopVoice()
+ if(app===27&&deadline){deadline=0;score=data.lastScore||0}
+ if(i===26)reminderPage=0
+ if(i===siriId){question='';siriAnswer='What can I help you with?';tone(740,.16);tone(988,.2,.12)}
+
  stopEditing()
  if(app===20){memoStart=playStart=0}
  blur();app=i;page=p;chat=-1;photo=-1;input='';offset=0;call=0;animation=performance.now();refresh=true
@@ -58,6 +66,9 @@ function open(i,p=0){
 export function hardware(id,long=false){
  refresh=true
  if(powerOff){if(id==='power'){powerOff=sleep=false;locked=true;tone(600)}return}
+ if(fourS&&id==='home'&&long&&!locked&&!sleep&&!shutdown){open(siriId);edit();return}
+ if(center&&id==='home'){center=false;return}
+ if(id==='power'){center=false;stopVoice()}
  if(id==='home'&&editing){stopEditing();return}
  if(id==='power')stopEditing()
  if(id==='power'&&long){shutdown=true;sleep=false;slider=0;return}
@@ -75,7 +86,7 @@ export function hardware(id,long=false){
 function target(x,y,w,h,fn,tileId){targets.push({x,y,w,h,fn,tileId})}
 function at(x,y){return targets.findLast(b=>x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h)}
 export function hold(x,y){
- if(app>=0||locked||shutdown||sleep||editing||!installed.length||at(x,y)?.tileId===undefined)return false
+ if(center||app>=0||locked||shutdown||sleep||editing||!installed.length||at(x,y)?.tileId===undefined)return false
  editing=refresh=true
  return true
 }
@@ -87,6 +98,16 @@ export function action(x,y){
 }
 export function swipe(start,end,done){
  if(sleep||deleting!==null)return
+ if(fourS&&!locked&&!shutdown&&!editing&&(center||start.y<=26)){
+  if(end.y!==undefined){start.lastY=end.y;refresh=true}
+  if(done){
+   const dy=(start.lastY??start.y)-start.y
+   if(center&&dy< -40)center=false
+   else if(!center&&dy>40){center=true;centerPage=0;banner='';blur();stopVoice()}
+   refresh=true
+  }
+  return
+ }
  if((locked||shutdown)&&start.y>(shutdown?10:386)&&start.x<95){
  slider=Math.max(0,Math.min(212,(end.x??start.prevX??start.x)-start.x));if(end.x)start.prevX=end.x
  if(done){if(slider>165){if(shutdown){powerOff=sleep=true;shutdown=playing=false}else{locked=false;tone(820,.12)}}slider=0}
@@ -147,6 +168,8 @@ function tile(i,x,y){
  icon(i,x,y,now)
  c.shadowColor='#000';c.shadowBlur=3;c.shadowOffsetY=2
  txt(apps[i],x+28.5,y+68,13,'white',600,'center',78);c.shadowBlur=c.shadowOffsetY=0
+ const overdue=i===26?reminders.filter(r=>!r.done&&r.due&&r.due<=Date.now()).length:0
+ if(overdue){dot(x+54,y+4,12,'white');dot(x+54,y+4,10,'red');txt(overdue,x+54,y+5,13)}
  if(!i&&unread.some(Boolean)){dot(x+54,y+4,12,'white');dot(x+54,y+4,10,'red');txt(unread.reduce((a,b)=>a+b),x+54,y+5,13)}
  if(editing){
   c.restore()
@@ -356,8 +379,8 @@ function player(){
 }
 function other(){
  switch(app){
- case 4:
- bar('YouTube',page?'Videos':null,()=>page=0)
+ case 4:case 28:
+ bar(app===28?'Videos':'YouTube',page?'Videos':null,()=>page=0)
  if(!page)['Sunset on the Sound','Moonrise','Golden Hour'].forEach((n,j)=>row(65+70*j,n,'Landscape • Tap to play',()=>page=j+1))
  else{landscape(page,100,300);dot(110+70*Math.sin(Date.now()/2200),167,8,'#fff9');btn(80,410,160,45,'Stop',()=>page=0)}break
  case 5:
@@ -433,8 +456,206 @@ function voiceMemos(){
  })
  txt('Demo tones only • No microphone',160,449,14,'#bac9d9')
 }
+let center=false,centerPage=0,reminderPage=0,editItem=null,delay=0
+let siriAnswer='',question='',recognition=null
+let score=data.lastScore||0,deadline=0,spot=0
+const siriId=30
+function dueLabel(r){
+ return r.due?new Date(r.due).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'No date'
+}
+function saveReminder(){
+ const item=parseReminder(input)
+ if(!item.title){notify('Enter a reminder and a valid time');return}
+ if(delay>0)item.due=Date.now()+delay*60000
+ else if(editItem&&!item.due&&delay===0)item.due=editItem.due
+ if(editItem)Object.assign(editItem,item,{notified:false,done:false,dismissed:false})
+ else reminders.unshift(item)
+ save();blur();page=reminderPage=0;editItem=null
+}
+function reminderApp(){
+ box(0,20,320,460,grad(20,460,'#514840','#211b19'))
+ if(page){
+  bar(editItem?'Edit Reminder':'New Reminder','Cancel',()=>{blur();page=0},'Done',saveReminder)
+  box(10,84,300,110,'#fffdf4',8)
+  wrap(input?input+(focus?'|':''):'What do you need to do?',270).slice(-4).forEach((s,j)=>txt(s,22,106+22*j,16,input?'#222':'#888',400,'left'))
+  target(10,84,300,110,()=>edit(input))
+  txt('Remind me',20,218,16,'white',600,'left')
+  const choices=editItem?.due?[0,-1,10,60]:[-1,1,10,60]
+  choices.forEach((v,j)=>btn(10+j*76,238,72,38,v===0?'Keep':v===-1?'None':v+' min',()=>delay=v,delay===v?green:blue,13))
+  txt('Or include “tomorrow at 9 am” in the text.',160,307,14)
+  if(editItem)btn(30,382,260,46,'Delete Reminder',()=>{
+   reminders=reminders.filter(r=>r!==editItem);save();blur();page=reminderPage=0
+  },red)
+  return
+ }
+ function start(r){editItem=r;delay=r?.due?0:-1;page=1;edit(r?.title||'')}
+ bar('Reminders',null,null,'+',()=>start(null))
+ box(7,74,306,390,'#fffdf4',7)
+ txt('My List',22,100,23,'#4a3b32',700,'left')
+ txt(reminders.filter(r=>!r.done).length+' left',290,100,14,'#856c58',500,'right')
+ if(!reminders.length)txt('Tap + to add a reminder.',160,218,17,'#776d64')
+ reminders.slice(reminderPage*6,reminderPage*6+6).forEach((r,j)=>{
+  let y=121+j*49
+  box(7,y,306,1,'#cdc8b7');box(19,y+13,22,22,'#827a71',4);box(21,y+15,18,18,'#fff',3)
+  if(r.done)txt('✓',31,y+23,23,'#42773c')
+  txt(r.title,53,y+16,16,r.done?'#999':'#232220',600,'left',240)
+  txt(r.done?'Completed':dueLabel(r),53,y+35,12,r.due&&r.due<=Date.now()&&!r.done?'#b02325':'#817569',400,'left')
+  target(7,y,44,49,()=>{r.done=!r.done;r.notified=r.done;r.dismissed=false;save()})
+  target(51,y,260,49,()=>start(r))
+ })
+ if(reminderPage)btn(17,421,80,34,'Previous',()=>reminderPage--)
+ if(reminders.length>(reminderPage+1)*6)btn(223,421,80,34,'Next',()=>reminderPage++)
+}
+function checkAlerts(t){
+ for(const r of reminders){
+  if(!r.done&&!r.notified&&r.due&&r.due<=t&&!powerOff){
+   r.notified=true;save();notify('Reminder: '+r.title,-2);expiry=t+4000
+   tone(880,.2);tone(1175,.25,.17)
+   if(sleep)sleep=false
+  }
+ }
+ if(deadline&&deadline<=t){
+  deadline=0;best=Math.max(score,best);rounds++;data.lastScore=score;save();refresh=true
+  tone(660,.25);tone(990,.35,.14)
+ }
+}
+function notificationCenter(){
+ targets=[]
+ box(0,20,320,460,grad(20,460,'#555963','#282c35'))
+ for(let j=20;j<480;j+=4)box(0,j,320,1,'#ffffff09')
+ for(let x=0;x<320;x+=4)box(x,20,1,460,'#0001')
+ txt('Notification Center',160,41,18)
+ box(8,62,304,62,grad(62,62,'#7599ba','#365473'),6)
+ txt('☀',41,93,36,'#ffdf67');txt('Seattle',74,85,19,'white',600,'left')
+ txt('Sunny   •   Sample forecast',74,106,12,'white',400,'left');txt('73°',275,93,29)
+ target(8,62,304,62,()=>{city=0;open(7)})
+ box(8,131,304,33,'#14181dc9',5);txt('AAPL   122.04       YHOO   27.13',160,148,15,'#9eee9c')
+ target(8,131,304,33,()=>open(5))
+ const items=[]
+ unread.forEach((n,i)=>{
+  if(n&&dismissed[i]!==threads[i].length)items.push({label:names[i]+' • Messages',body:threads[i].filter(m=>!m.mine).at(-1).body,
+   launch:()=>{open(0);conversation(i)},clear:()=>dismissed[i]=threads[i].length})
+ })
+ for(const r of reminders)if(r.notified&&!r.done&&!r.dismissed)items.push({label:'Reminders • '+dueLabel(r),body:r.title,
+  launch:()=>{open(26);reminderPage=Math.floor(reminders.indexOf(r)/6)},clear:()=>r.dismissed=true})
+ centerPage=Math.min(centerPage,Math.max(0,Math.ceil(items.length/4)-1))
+ if(!items.length)txt('No New Notifications',160,272,18,'#ccd1dc')
+ items.slice(centerPage*4,centerPage*4+4).forEach((item,j)=>{
+  let y=174+j*60
+  box(8,y,304,56,'#0005',5)
+  txt(item.label,18,y+16,15,'#fff',700,'left',242);txt(item.body,18,y+37,14,'#e6ebf4',400,'left',242)
+  target(8,y,258,56,item.launch)
+  dot(289,y+28,12,'#161920');txt('×',289,y+27,19)
+  target(267,y,45,56,()=>{item.clear();save()})
+ })
+ if(centerPage)btn(12,416,82,33,'Previous',()=>centerPage--)
+ if(items.length>(centerPage+1)*4)btn(226,416,82,33,'Next',()=>centerPage++)
+ box(120,461,80,6,'#bbb',3);target(0,450,320,30,()=>center=false)
+}
+function stopVoice(){
+ if(recognition){const rec=recognition;recognition=null;rec.abort()}
+}
+function askSiri(spoken=false){
+ const q=input.trim()
+ if(!q)return
+ stopVoice();blur();question=q;input=entry.value=''
+ const contact=names.findIndex(n=>new RegExp('\\b'+n+'\\b','i').test(q))
+ if(/^remind me\b/i.test(q)){
+  const r=parseReminder(q)
+  if(!r.title)siriAnswer='What should I remind you about?'
+  else{reminders.unshift(r);save();siriAnswer=(r.due?'I’ll remind you. ':'Added to your list. ')+r.title+(r.due?' • '+dueLabel(r):'')}
+ }else if(!/^open /i.test(q)&&/reminders|my list/i.test(q)){
+  const pending=reminders.filter(r=>!r.done)
+  siriAnswer=pending.length?pending.map(r=>r.title).join(', '):'Your list is empty.'
+ }else if(/^open /i.test(q)){
+  const id=apps.findIndex(name=>name.toLowerCase()===q.slice(5).replace(/[.?!]$/,'').toLowerCase())
+  if([...layout,...utilities,...installed,12,13,14,15].includes(id)){open(id);return}
+  siriAnswer='I can’t find that app on this iPhone.'
+ }else if(contact>=0&&/^call /i.test(q)){open(12);input=names[contact];call=Date.now();return}
+ else if(contact>=0&&/^(text|message) /i.test(q)){
+  const draft=q.slice(q.toLowerCase().indexOf(names[contact].toLowerCase())+names[contact].length).replace(/^[:, ]+/,'')
+  open(0);conversation(contact);edit(draft);return
+ }else if(/weather|temperature/i.test(q))siriAnswer='It’s sunny and 73° in Seattle. This is a sample forecast.'
+ else if(/time/i.test(q))siriAnswer='It’s '+time()+'.'
+ else if(/date|day is/i.test(q))siriAnswer=now.toLocaleDateString('en-US',{dateStyle:'full'})
+ else if(/play music|play a song/i.test(q)){playing=true;siriAnswer='Playing '+music[track]+'.'}
+ else if(/pause|stop music/i.test(q)){playing=false;siriAnswer='Music paused.'}
+ else if(/hello|^hi\b|who are you/i.test(q))siriAnswer='Hello, I’m Siri. What can I do for you?'
+ else siriAnswer='Try “Remind me to call Alex in 10 minutes”, “Text Maya hello” or “Open Game Center”.'
+ if(spoken&&!muted&&!silent&&vol&&globalThis.speechSynthesis&&globalThis.SpeechSynthesisUtterance){
+  const voice=new SpeechSynthesisUtterance(siriAnswer);voice.volume=vol/16;speechSynthesis.speak(voice)
+ }
+}
+function listen(){
+ if(recognition){stopVoice();return}
+ const Speech=globalThis.SpeechRecognition||globalThis.webkitSpeechRecognition
+ if(!Speech){siriAnswer='Voice input is unavailable here. Type your request below.';return}
+ blur()
+ try{
+  const rec=recognition=new Speech();rec.lang='en-US'
+  rec.onresult=e=>{if(recognition===rec){recognition=null;input=e.results[0][0].transcript;askSiri(true);refresh=true}}
+  rec.onerror=()=>{if(recognition===rec){siriAnswer='I couldn’t hear you. Try typing below.';recognition=null;refresh=true}}
+  rec.onend=()=>{if(recognition===rec){recognition=null;refresh=true}}
+  rec.start()
+ }catch{recognition=null;siriAnswer='Please type your request below.'}
+}
+function siri(){
+ box(0,20,320,460,grad(20,460,'#424651','#181920','#060608'))
+ txt('Siri',160,48,21)
+ if(question){box(12,72,296,57,'#ffffff17',10);wrap(question,266).slice(0,2).forEach((s,j)=>txt(s,160,91+21*j,16,'#eee',400))}
+ wrap(recognition?'Listening…':siriAnswer,280,19).slice(0,6).forEach((s,j)=>txt(s,160,154+j*24,19))
+ box(12,301,235,38,'#fff',18)
+ txt(input?input.slice(-24)+(focus?'|':''):'Type a request',24,320,16,input?'#111':'#777',400,'left',210)
+ target(12,301,235,38,()=>{stopVoice();edit(input)})
+ btn(251,301,60,38,'Ask',()=>askSiri())
+ dot(160,395,40,grad(355,80,'#ddd','#555','#ddd'));dot(160,395,37,'#0a0a10')
+ box(152,369,16,32,recognition?'#f4a9ff':grad(369,32,'#eee','#9652ec'),8)
+ line('M146 387V393A14 14 0 0 0 174 393V387M160 407V418M149 418H171','#ddd',3)
+ target(116,350,88,89,listen)
+ txt('Voice may send audio to your browser’s service.',160,458,12,'#ccc',400)
+}
+function gameCenter(){
+ box(0,20,320,460,grad(20,460,'#28674b','#12432e','#082d1c'))
+ box(0,20,320,51,grad(20,51,'#bc8351','#5b321b'))
+ for(let x=3;x<320;x+=8)box(x,65,5,1,'#f0c493')
+ txt('Game Center',160,44,22,'#fff2c0')
+ if(deadline){
+  txt('Score  '+score,78,98,20);txt(Math.ceil((deadline-Date.now())/1000)+' s',250,98,20)
+  const x=60+spot%3*100,y=168+Math.floor(spot/3)*118
+  dot(x,y,39,'#0a2319');dot(x,y-3,37,grad(y-40,74,'#ffeb91','#ce8216'));txt('★',x,y-2,42,'#fff')
+  target(x-40,y-43,80,80,()=>{if(Date.now()<deadline){score++;spot=(spot+1+Math.floor(Math.random()*8))%9;tone(540+score*12)}})
+  return
+ }
+ txt('Star Tap',160,111,29,'#ffe6a1')
+ txt('Tap as many stars as you can in 15 seconds.',160,147,14)
+ btn(61,173,198,46,rounds?'Play Again':'Play',()=>{score=0;spot=4;deadline=Date.now()+15000},green,20)
+ txt(rounds?'Last score  '+score+'     Best  '+best:'Local leaderboard',160,246,16)
+ if(!page){
+  const players=[['You',best],['Alex',12],['Maya',18],['Ben',8]].sort((a,b)=>b[1]-a[1])
+  players.forEach(([n,s],j)=>{box(18,269+j*33,284,32,'#0003');txt((j+1)+'     '+n,33,286+j*33,16,n==='You'?'#ffda73':'white',600,'left');txt(s,280,286+j*33)})
+ }else{
+  ;[[1,'First star'],[10,'Double digits'],[20,'Star collector']].forEach(([n,label],j)=>txt((best>=n?'★  ':'☆  ')+label+'  •  '+n,160,288+j*42,18,best>=n?'#ffda73':'#bbb'))
+ }
+ btn(13,421,143,44,'Leaderboard',()=>page=0,page?blue:green)
+ btn(164,421,143,44,'Achievements',()=>page=1,page?green:blue)
+}
+
 function extraApp(){
  switch(app){
+ case 26:reminderApp();break
+ case 27:gameCenter();break
+ case 28:other();break
+ case 29:
+ bar('Newsstand',page?'Back':null,()=>page=0,'Store',()=>open(18))
+ box(0,65,320,415,grad(65,415,'#83512f','#c58b56'))
+ if(page){landscape(3,80,220);txt('Pacific Weekly',160,335,30);txt('Seattle • Weekend edition',160,379)}
+ else{
+  for(let y of [220,365])box(0,y,320,14,grad(y,14,'#edc080','#623e22'))
+  box(18,87,107,133,'#ffffee');txt('Pacific Weekly',71,105,13,'#204059')
+  c.save();c.translate(23,122);c.scale(.3,.23);landscape(3,0,400);c.restore()
+  target(18,87,107,133,()=>page=1)
+ }break
+ case siriId:siri();break
  case 16:
  if(!page){
  bar('Contacts');names.forEach((n,j)=>row(65+j*60,n,'(206) 555-010'+j,()=>page=j+1))
@@ -494,7 +715,7 @@ function lock(){
  txt(shutdown?'slide to power off':'slide to unlock',189,y+48,21,'#ccc',400)
  btn(20+slider,y+23,68,50,'➜',()=>{},shutdown?red:['#fff','#bbb','#999'],30)
 }
-export function draw(){
+export function draw(drag){
  let t=Date.now(),a=Math.min(1,(performance.now()-animation)/245)
  if(download&&t-download.start>=1250){
  installed.push(download.id);save();springPage=pageCount()-1
@@ -502,10 +723,11 @@ export function draw(){
  }
  if(playStart&&t-playStart>=memoDuration){playStart=0;refresh=true}
  if(playStart&&t-last>=50)tone(380+120*Math.sin((t-playStart)/240),.09,0,'sine',true)
+ if(fourS)checkAlerts(t)
  for(let p of pending)if(p.due<=t)receive(p)
  if(volumeUntil&&t>=volumeUntil){volumeUntil=0;refresh=true}
  if(banner&&t>expiry){banner='';refresh=true}
- if(!refresh&&a===1&&t-last<(editing||download||memoStart||playStart||app===8&&started||app===4&&page?50:1000))return
+ if(!refresh&&a===1&&t-last<(editing||download||memoStart||playStart||app===8&&started||(app===4||app===28)&&page||deadline?50:1000))return
  last=t;refresh=a<1;targets=[];now=new Date()
  box(0,0,320,480,'#040507')
  if(!sleep){
@@ -520,7 +742,13 @@ export function draw(){
  c.restore()
  }
  status()
- if(banner){box(6,25,308,52,'#102246ee',9);txt(banner,160,52,16,'white',600,'center',292);target(6,25,308,52,()=>{if(alert>=0&&!locked){open(0);conversation(alert)}banner=''})}
+ const pulling=fourS&&drag?.id==='screen'&&drag.moved&&drag.lastY!==undefined&&!locked&&!shutdown
+ if(pulling){
+  const height=Math.max(0,Math.min(460,(center?460:0)+drag.lastY-drag.y))
+  c.save();c.beginPath();c.rect(0,20,320,460);c.clip();c.translate(0,height-460)
+  notificationCenter();c.restore();targets=[]
+ }else if(center)notificationCenter()
+ else if(banner){box(6,25,308,52,'#102246ee',9);txt(banner,160,52,16,'white',600,'center',292);target(6,25,308,52,()=>{if(alert>=0&&!locked){open(0);conversation(alert)}else if(alert===-2&&!locked)open(26);banner=''})}
  if(volumeUntil&&!shutdown)volumeHUD()
  if(deleting!==null)deleteDialog()
  if(brightness<1)box(0,0,320,480,'rgba(0,0,0,'+(1-brightness)+')')

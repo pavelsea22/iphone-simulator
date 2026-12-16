@@ -1,4 +1,4 @@
-import {modern,utilities} from './models'
+import {fourS,modern,utilities} from './models'
 export function surface(w,h,s=1){
  const a=document.createElement('canvas');a.width=w*s;a.height=h*s
  const c=a.getContext('2d');c.scale(s,s);c.textBaseline='middle'
@@ -15,9 +15,10 @@ export function txt(t,x,y,size=16,f='white',weight=600,align='center',max=315){
 export function dot(x,y,r,f){c.fillStyle=f;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill()}
 export function line(p,f,w=1){c.strokeStyle=f;c.lineWidth=w;c.stroke(new Path2D(p))}
 export function path(p,f){c.fillStyle=f;c.fill(new Path2D(p))}
-export const apps=['Text','Calendar','Photos','Camera','YouTube','Stocks','Maps','Weather','Clock','Calculator','Notes','Settings','Phone','Mail','Safari','iPod','Contacts','iTunes','App Store','Compass','Voice Memos','Utilities','Torch','Dice','Convert','Piano']
+export const apps=['Text','Calendar','Photos','Camera','YouTube','Stocks','Maps','Weather','Clock','Calculator','Notes','Settings','Phone','Mail','Safari','iPod','Contacts','iTunes','App Store','Compass','Voice Memos','Utilities','Torch','Dice','Convert','Piano','Reminders','Game Center','Videos','Newsstand']
+if(fourS)apps[15]='Music'
 if(modern)apps[0]='Messages'
-const colors=['25b300 b3ff2a','f00 fff','50b9ff fff','aaa 333','c89661 754426','05245a 1e70bf','b2e98f fff','064dac 4bcaff','171719 000','49494b 111','ffffda ffe134','ddd 666','20a600 b5ff36','006bf9 71e1ff','0868ad 51c8ff','ff7700 ffd233','fff0bd c48953','f866f4 681cb3','58dfff 0046c2','383838 060606','516176 11151f','888 333','fbcb41 d17a04','fc4739 95050a','42cab0 006067','555 111']
+const colors=['25b300 b3ff2a','f00 fff','50b9ff fff','aaa 333','c89661 754426','05245a 1e70bf','b2e98f fff','064dac 4bcaff','171719 000','49494b 111','ffffda ffe134','ddd 666','20a600 b5ff36','006bf9 71e1ff','0868ad 51c8ff','ff7700 ffd233','fff0bd c48953','f866f4 681cb3','58dfff 0046c2','383838 060606','516176 11151f','888 333','fbcb41 d17a04','fc4739 95050a','42cab0 006067','555 111','63544c 211916','e3b959 74400c','50c3eb 0066b4','d7a06a 703811']
 export function icon(i,x,y,d){
  c.save();c.translate(x,y)
  box(0,0,57,57,grad(0,57,...colors[i].split(' ').map(v=>'#'+v)),10);c.clip()
@@ -39,7 +40,7 @@ export function icon(i,x,y,d){
  case 12:path('M8 14Q8 10 17 7Q20 6 21 10L25 18Q26 21 21 24Q24 32 33 36Q36 30 40 32L49 37Q52 39 46 47Q42 53 27 44Q10 33 8 14','white');break
  case 13:box(5,13,47,32,'white',2);line('M5 45L27 26L52 45M5 14L28 34L52 14','#587293',1.5);path('M5 13L28 32L52 13','#fff');break
  case 14:dot(28,29,27,'#eee');dot(28,29,25,grad(5,48,'#00669d','#00bfff'));for(let j=0;j<60;j++){c.translate(28,29);c.rotate(Math.PI/30);box(0,-24,1,j%5?2:5,'white');c.translate(-28,-29)}txt('N',28,14,9);txt('S',28,44,9);path('M11 47L24 25L32 33','white');path('M45 10L24 25L32 33','#ed1f22');dot(28,29,2,'#333');break
- case 15:box(14,4,29,49,'white',3);box(17,7,23,17,'#e99200');dot(28.5,38,10,'#ffa300');dot(28.5,38,4,'white');break
+ case 15:if(fourS){txt('♫',27,29,48);break}box(14,4,29,49,'white',3);box(17,7,23,17,'#e99200');dot(28.5,38,10,'#ffa300');dot(28.5,38,4,'white');break
  case 16:
  box(5,0,3,57,'#93613d');for(let j=0;j<4;j++)box(48,3+j*13,10,12,['#ef5944','#f1ad26','#62ad50','#367cce'][j],2)
  dot(28,20,10,'#795335');box(13,32,30,16,'#795335',8);break
@@ -69,6 +70,29 @@ export function icon(i,x,y,d){
  case 22:dot(28,28,20,'#1d262e');dot(28,28,16,'#fff');dot(28,28,12,'#fffbb5');break
  case 23:for(let [x,y] of [[14,14],[42,14],[28,28],[14,42],[42,42]])dot(x,y,5,'white');break
  case 24:txt('°C',28,19,22);txt('°F',28,41,22);break
+ case 26:
+ box(4,4,49,49,'#faf9f0',4)
+ for(let y of [10,23,36]){
+ box(8,y,10,10,'#999',2);box(9,y+1,8,8,'white',1)
+ box(22,y+4,26,2,'#a7a69f');box(5,y+12,47,1,'#d4d4ce')
+ }
+ line('M8 13L13 18L21 7','#333',2.6);break
+ case 27:
+ ;['#ce2937','#368050','#1472c7','#e7a017'].forEach((color,j)=>{
+ const x=3+j%2*26,y=3+Math.floor(j/2)*26
+ box(x,y,25,25,color,4);txt(['♞','♣','★','♟'][j],x+12,y+13,20)
+ });break
+ case 28:
+ box(0,0,57,20,'#171719')
+ for(let j=-10;j<60;j+=15)path('M'+j+' 0h8l7 9h-8zM'+(j+7)+' 11h8l-7 9h-8z','#fff')
+ path('M21 26L41 36L21 46','white');break
+ case 29:
+ for(let y of [7,31]){
+ for(let j=0;j<3;j++){
+ let x=6+15*j;box(x,y,13,18,['#fff','#ac3035','#355e87'][j]);box(x+1,y+2,11,2,'#222');box(x+2,y+6,9,8,'#c8c5ac')
+ }
+ box(1,y+18,55,4,'#854925')
+ }break
  case 25:for(let j=0;j<5;j++)box(3+j*11,9,8,39,'white',2);for(let j of [0,1,3])box(9+j*11,9,6,22,'black');break
 
  }

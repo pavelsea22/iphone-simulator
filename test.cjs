@@ -12,7 +12,7 @@ global.document={
 }
 const main=fs.readFileSync('main.js','utf8').replace(/const renderer=.*/, 'const renderer={setSize:noop,setPixelRatio:noop,render(){scene.updateMatrixWorld();camera.updateMatrixWorld()}}')
 const bin=fs.existsSync('node_modules/.bin/esbuild')?'node_modules/.bin/esbuild':'node_modules/@esbuild/darwin-arm64/bin/esbuild'
-const script=cp.execFileSync(bin,['--bundle','--platform=node','--external:three','--format=cjs'],{input:"import {reply} from './replies';import {icon,apps} from './display';"+main+'\nglobalThis.simulator={icon,apps,reply,hit,draw,action,hardware,swipe,camera,phone,tick}'}).toString()
+const script=cp.execFileSync(bin,['--bundle','--platform=node','--external:three','--format=cjs'],{input:"import {reply} from './replies';import {icon,apps} from './display';"+main+'\nglobalThis.simulator={typing,icon,apps,reply,hit,draw,action,hardware,swipe,camera,phone,tick}'}).toString()
 new Function('require','noop',script)(require,noop)
 let sim=global.simulator;const T=require('three')
 // Background and gloss alone produce two fills, even for a blank tile.
@@ -32,7 +32,7 @@ check(-31,33,1,'up');check(-31,21,1,'down');check(-31,44,1,'mute');check(0,0,5.5
 sim.phone.rotation.set(1.15,0,0);sim.tick();check(16,58,1,'power')
 function draw(){texts=[];clock+=1100;sim.draw()}
 function tap(x,y){sim.action(x,y);draw()}
-function home(){sim.hardware('home');draw();assert(texts.includes('iPod'))}
+function home(){sim.hardware('home');draw();assert(texts.includes('iPod')||texts.includes('Music'))}
 function launch(i){tap(39+i%4*80,i<12?58+Math.floor(i/4)*84:425);assert(!texts.includes('Calculator')||i===9)}
 for(let i=0;i<16;i++){launch(i);home()}
 launch(9);tap(39,300);tap(260,350);tap(117,300);tap(260,433);assert(texts.includes('9'));home()
@@ -119,6 +119,40 @@ for(const model of ['iPhone 3G','iPhone 3GS','iPhone 4']){
  }
  sim.hardware('down');draw();has('Ringer');draw();assert(!texts.includes('Ringer'))
 }
+function shade(){sim.swipe({x:150,y:10},{x:150,y:320},true);draw()}
+function enter(value){input.value=value;input.oninput();sim.typing({key:'Enter',preventDefault:noop});draw()}
+boot('iPhone 4');shade();assert(!texts.includes('Notification Center'))
+boot('iPhone 4S')
+for(const label of ['Messages','Reminders','Game Center','Newsstand','Videos','Music'])has(label)
+tap(280,310);has('iOS 5.0  •  16 GB');home()
+tap(120,225);tap(275,41);enter('Pick up the groceries');has('Pick up the groceries')
+tap(30,145);has('Completed');home()
+const homePoint=new T.Vector3(0,-45.7,5.56).project(sim.camera)
+const press={pointerId:1,clientX:(homePoint.x+1)*600,clientY:(1-homePoint.y)*450,button:0,preventDefault:noop}
+elements.view.onpointerdown(press);clock+=800;sim.tick();elements.view.onpointerup(press);draw();has('Siri')
+enter('Remind me to buy milk in 5 seconds')
+home();clock+=6000;draw();has('Reminder: buy milk')
+shade();has('Notification Center');has('buy milk');tap(100,202);has('My List');has('buy milk')
+tap(30,146);home();boot('iPhone 4S');shade();has('No New Notifications')
+sim.swipe({x:150,y:460},{x:150,y:63},true);draw();assert(!texts.includes('Notification Center'))
+sim.hardware('home',true);enter('Text Maya hello');has('Maya');assert.equal(input.value,'hello')
+tap(278,460);home();clock+=6000;draw();shade();has('Maya • Messages');tap(290,204);has('No New Notifications')
+home();tap(280,222);has('Game Center');tap(160,190);has('Score  0');tap(160,286);has('Score  1')
+clock+=16000;draw();has('Last score  1     Best  1');tap(230,442);has('★  First star  •  1')
+boot('iPhone 4S');tap(280,222);has('Last score  1     Best  1');home()
+tap(39,140);has('Videos');home();tap(39,310);has('Newsstand');home()
+next();has('Utilities');has('Stocks')
+
+home();sim.hardware('home',true);enter('Open Reminders');has('My List')
+tap(110,141);has('Edit Reminder');tap(157,403);assert(!texts.includes('buy milk'))
+home();sim.hardware('home',true);draw()
+let mic
+global.SpeechRecognition=class{start(){mic=this}abort(){this.aborted=true}}
+tap(160,396);has('Listening…')
+mic.onresult({results:[[{transcript:'Remind me to walk the dog tomorrow at 9 am'}]]});draw()
+const saved=JSON.parse(localStorage.iphone11).reminders[0]
+assert.equal(saved.title,'walk the dog');assert.equal(new Date(saved.due).getHours(),9)
+tap(160,396);home();assert(mic.aborted);delete global.SpeechRecognition
 let thread=[]
 function say(body){
  thread.push({mine:true,body})
@@ -133,5 +167,5 @@ assert.match(say('When?'),/tomorrow at 4 pm/)
 assert.match(say('Do you remember my name?'),/Pavel/)
 say('Cancel it')
 assert.doesNotMatch(say('Remind me'),/coffee|Pike Place/i)
-console.log('All four models, hardware, original apps, Utilities, downloads, deletion, reinstall, persistence and messaging passed.')
+console.log('All five models, Siri, Notification Center, Reminders, Game Center, hardware, original apps, Utilities, downloads, deletion, reinstall, persistence and messaging passed.')
 process.exit()
