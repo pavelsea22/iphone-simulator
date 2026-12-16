@@ -12,7 +12,7 @@ global.document={
 }
 const main=fs.readFileSync('main.js','utf8').replace(/const renderer=.*/, 'const renderer={setSize:noop,setPixelRatio:noop,render(){scene.updateMatrixWorld();camera.updateMatrixWorld()}}')
 const bin=fs.existsSync('node_modules/.bin/esbuild')?'node_modules/.bin/esbuild':'node_modules/@esbuild/darwin-arm64/bin/esbuild'
-const script=cp.execFileSync(bin,['--bundle','--platform=node','--external:three','--format=cjs'],{input:"import {reply} from './replies';import {icon,apps} from './display';"+main+'\nglobalThis.simulator={typing,icon,apps,reply,hit,draw,action,hardware,swipe,camera,phone,tick}'}).toString()
+const script=cp.execFileSync(bin,['--bundle','--platform=node','--external:three','--format=cjs'],{input:"import {dnd} from './os';import {reply} from './replies';import {icon,apps} from './display';"+main+'\nglobalThis.simulator={dnd,typing,icon,apps,reply,hit,draw,action,hardware,swipe,camera,phone,tick}'}).toString()
 new Function('require','noop',script)(require,noop)
 let sim=global.simulator;const T=require('three')
 // Background and gloss alone produce two fills, even for a blank tile.
@@ -46,7 +46,7 @@ function boot(model){
  new Function('require','noop',script)(require,noop)
  sim=global.simulator
  draw()
- check(0,0,5.59,'screen');check(0,-45.7,5.56,'home')
+ check(0,0,5.59,'screen');check(0,model==='iPhone 5'?-53.2:-45.7,5.56,'home')
 }
 function has(label){assert(texts.includes(label),label+' missing in '+texts.join(' '))}
 function longPress(x,y){
@@ -175,6 +175,35 @@ mic.onresult({results:[[{transcript:'Remind me to walk the dog tomorrow at 9 am'
 const saved=JSON.parse(localStorage.iphone11).reminders[0]
 assert.equal(saved.title,'walk the dog');assert.equal(new Date(saved.due).getHours(),9)
 tap(160,396);home();assert(mic.aborted);delete global.SpeechRecognition
+boot('iPhone 4S');tap(280,310);assert(!texts.includes('Do Not Disturb'))
+boot('iPhone 5')
+for(const label of ['Messages','Maps','Weather','Passbook','Utilities','Stocks','Music'])has(label)
+assert(!texts.includes('YouTube'))
+check(0,43,5.59,'screen');check(0,-43,5.59,'screen')
+const side=new T.Raycaster(new T.Vector3(100,18,0),new T.Vector3(-1,0,0))
+assert.equal(side.intersectObjects(sim.phone.children)[0].object.material.name,'Slate aluminum')
+tap(280,140);has('Pacific Air');tap(140,115);has('Sample pass');home()
+tap(39,392);has('Calculator');home()
+tap(280,515);has('Songs');home()
+tap(280,310);has('iOS 6.0  •  16 GB');has('Do Not Disturb');has('OFF')
+tap(253,329);has('ON')
+boot('iPhone 5');tap(280,310);has('ON')
+tap(120,384);tap(120,93);has('Scheduled');tap(257,92);has('From');has('To')
+tap(270,151);has('11:00 PM')
+const atHour=h=>new Date(2026,0,2,h).getTime()
+assert(!sim.dnd(atHour(22)));assert(sim.dnd(atHour(23)));assert(sim.dnd(atHour(6)));assert(!sim.dnd(atHour(7)))
+tap(257,92);home();tap(280,310);tap(253,329);has('ON');home()
+sim.hardware('home',true);enter('Remind me to get lunch in 10 seconds');home()
+tap(39,58);tap(40,94);input.value='Hello there friend';input.oninput();tap(275,550)
+sim.hardware('power');clock+=30000;draw();assert.equal(texts.length,0)
+sim.hardware('home');draw();has('slide to unlock');assert(!texts.some(t=>t.includes('get lunch')||t.includes('Alex')))
+sim.swipe({x:40,y:518},{x:250,y:518},true);draw()
+home();shade();has('get lunch');has('Alex • Messages');home()
+sim.hardware('home',true);enter('Remind me to check email in 5 seconds');home()
+clock+=5000;draw();has('Reminder: check email')
+home();tap(280,310);tap(255,330);has('OFF');home()
+sim.hardware('home',true);enter('Remind me to call home in 5 seconds');home()
+sim.hardware('power');clock+=6000;draw();has('Reminder: call home');has('slide to unlock')
 let thread=[]
 function say(body){
  thread.push({mine:true,body})
@@ -189,5 +218,5 @@ assert.match(say('When?'),/tomorrow at 4 pm/)
 assert.match(say('Do you remember my name?'),/Pavel/)
 say('Cancel it')
 assert.doesNotMatch(say('Remind me'),/coffee|Pike Place/i)
-console.log('All five models, Siri, Notification Center, Reminders, Game Center, hardware, original apps, Utilities, downloads, deletion, reinstall, persistence and messaging passed.')
+console.log('All six models, Do Not Disturb, Passbook, Siri, Notification Center, Reminders, Game Center, hardware, original apps, Utilities, downloads, deletion, reinstall, persistence and messaging passed.')
 process.exit()

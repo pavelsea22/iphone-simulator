@@ -1,11 +1,11 @@
 import artwork from './icons.json'
-import {year,four,fourS,modern,utilities} from './models'
+import {year,five,screenHeight,four,ios5,modern,utilities} from './models'
 export function surface(w,h,s=1){
  const a=document.createElement('canvas');a.width=w*s;a.height=h*s
  const c=a.getContext('2d');c.scale(s,s);c.textBaseline='middle'
  return c
 }
-export const c=surface(320,480,3)
+export const c=surface(320,screenHeight,3)
 export function grad(y,h,...colors){
  const g=c.createLinearGradient(0,y,0,y+h);colors.forEach((v,i)=>g.addColorStop(i/(colors.length-1),v));return g
 }
@@ -16,10 +16,10 @@ export function txt(t,x,y,size=16,f='white',weight=600,align='center',max=315){
 export function dot(x,y,r,f){c.fillStyle=f;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill()}
 export function line(p,f,w=1){c.strokeStyle=f;c.lineWidth=w;c.stroke(new Path2D(p))}
 export function path(p,f){c.fillStyle=f;c.fill(new Path2D(p))}
-export const apps=['Text','Calendar','Photos','Camera','YouTube','Stocks','Maps','Weather','Clock','Calculator','Notes','Settings','Phone','Mail','Safari','iPod','Contacts','iTunes','App Store','Compass','Voice Memos','Utilities','Torch','Dice','Convert','Piano','Reminders','Game Center','Videos','Newsstand']
-if(fourS)apps[15]='Music'
+export const apps=['Text','Calendar','Photos','Camera','YouTube','Stocks','Maps','Weather','Clock','Calculator','Notes','Settings','Phone','Mail','Safari','iPod','Contacts','iTunes','App Store','Compass','Voice Memos','Utilities','Torch','Dice','Convert','Piano','Reminders','Game Center','Videos','Newsstand','Passbook']
+if(ios5)apps[15]='Music'
 if(modern)apps[0]='Messages'
-const colors=['25b300 b3ff2a','f00 fff','50b9ff fff','aaa 333','c89661 754426','05245a 1e70bf','b2e98f fff','064dac 4bcaff','171719 000','49494b 111','ffffda ffe134','ddd 666','20a600 b5ff36','006bf9 71e1ff','0868ad 51c8ff','ff7700 ffd233','fff0bd c48953','f866f4 681cb3','58dfff 0046c2','383838 060606','516176 11151f','888 333','fbcb41 d17a04','fc4739 95050a','42cab0 006067','555 111','63544c 211916','e3b959 74400c','50c3eb 0066b4','d7a06a 703811']
+const colors=['25b300 b3ff2a','f00 fff','50b9ff fff','aaa 333','c89661 754426','05245a 1e70bf','b2e98f fff','064dac 4bcaff','171719 000','49494b 111','ffffda ffe134','ddd 666','20a600 b5ff36','006bf9 71e1ff','0868ad 51c8ff','ff7700 ffd233','fff0bd c48953','f866f4 681cb3','58dfff 0046c2','383838 060606','516176 11151f','888 333','fbcb41 d17a04','fc4739 95050a','42cab0 006067','555 111','63544c 211916','e3b959 74400c','50c3eb 0066b4','d7a06a 703811','282828 000000']
 // Matching classic artwork from https://github.com/zagnut531/iOS-6-Icons
 // Use the canvas variants below for designs that changed between releases.
 const tiles=[]
@@ -27,7 +27,7 @@ export const iconsReady=Promise.all(apps.map((name,id)=>{
  if(typeof Image==='undefined'||!artwork[name])return
  if(year===2007&&id===9)return
  if(!four&&id===8)return
- if(!fourS&&[3,10,13,18].includes(id))return
+ if(!ios5&&[3,10,13,18].includes(id))return
  return new Promise(resolve=>{
   const img=new Image()
   img.onload=()=>{tiles[id]=img;resolve()}
@@ -59,7 +59,8 @@ export function icon(i,x,y,d){
  }
  box(3,7,51,44,'#322622',6);box(6,10,37,38,grad(10,38,'#aaa','#fff','#999'),9);for(let y of [15,25]){dot(48,y,4,'#aaa');dot(48,y,3,'#333')}for(let y=32;y<46;y+=3)box(45,y,6,1,'#999');break
  case 5:for(let j=1;j<6;j++){box(10*j,0,.6,57,'#fff6');box(0,10*j,57,.6,'#fff6')}path('M0 45L8 36L14 38L22 21L28 31L35 28L43 33L57 12V57H0','#69adff88');line('M0 45L8 36L14 38L22 21L28 31L35 28L43 33L57 12','white',2);break
- case 6:box(27,0,32,57,'#dfd8c5');for(let j=-50;j<70;j+=11)line('M0 '+j+'l60 38M'+j+' 0l-38 60','white',2);line('M-5 48L62 15','#ffb000',6);line('M17 0V57','#fff',10);line('M17 0V57','#ffc934',6);box(6,12,22,19,'#1860b6',7);box(6,12,22,5,'#ea2518');txt('280',17,24,10);line('M36 44l8 -25','#444',2);dot(44,19,7,'#af0000');dot(42,17,2,'#fff8');break
+ case 6:box(27,0,32,57,'#dfd8c5');for(let j=-50;j<70;j+=11)line('M0 '+j+'l60 38M'+j+' 0l-38 60','white',2);line('M-5 48L62 15','#ffb000',6);line('M17 0V57','#fff',10);line('M17 0V57','#ffc934',6);box(6,12,22,19,'#1860b6',7);box(6,12,22,5,'#ea2518');txt('280',17,24,10);if(five){line('M38 59V19L47 10','#fff',9);line('M38 59V19L47 10','#3777ec',6);path('M29 42L38 21L47 42L38 38Z','#fff');break}
+ line('M36 44l8 -25','#444',2);dot(44,19,7,'#af0000');dot(42,17,2,'#fff8');break
  case 7:for(let j=0;j<30;j++){c.translate(28,21);c.rotate(Math.PI/15);path('M-2 -9L0 -22L2 -9','#fff8');c.translate(-28,-21)}dot(28,21,15,'#ffab00');dot(28,21,13,grad(8,26,'#fffec7','#ffcb00'));txt('73°',30,46,21);break
  case 8:dot(28,28,25,'white');for(let j=1;j<=12;j++)txt(j,28+19*Math.sin(j*Math.PI/6),28-19*Math.cos(j*Math.PI/6),8,'black');line(four?'M16 20L28 28L40 16':'M16 18L28 28H48','black',2);line(four?'M28 23V49':'M28 33V5','red');dot(28,28,2,'red');break
  case 9:
@@ -76,7 +77,7 @@ export function icon(i,x,y,d){
  case 14:dot(28,29,27,'#eee');dot(28,29,25,grad(5,48,'#00669d','#00bfff'));for(let j=0;j<60;j++){c.translate(28,29);c.rotate(Math.PI/30);box(0,-24,1,j%5?2:5,'white');c.translate(-28,-29)}txt('N',28,14,9);txt('S',28,44,9);path('M11 47L24 25L32 33','white');path('M45 10L24 25L32 33','#ed1f22');dot(28,29,2,'#333');break
  case 15:
  box(0,0,57,57,grad(0,57,'#ffb642','#ff7800','#ffc700'))
- if(fourS){
+ if(ios5){
   path('M24 42V16L41 10V37H39V21L26 26V42','#541708')
   for(let [x,y] of [[20,44],[35,39]]){c.beginPath();c.ellipse(x,y,6,4,-.4,0,7);c.fill()}
   break
@@ -145,6 +146,13 @@ export function icon(i,x,y,d){
  }
  box(1,y+18,55,4,grad(y+18,4,'#ffdc99','#854925'))
  }break
+ case 30:
+ ;['#df8425','#3ba2d2','#76b73c','#d2443a'].forEach((color,j)=>{
+  const y=2+j*13
+  box(2,y,53,16,color,3);box(4,y+1,49,1,'#ffffff68')
+  txt(['✈','▣','☕','★'][j],28,y+8,12)
+ })
+ break
  case 25:for(let j=0;j<5;j++)box(3+j*11,9,8,39,'white',2);for(let j of [0,1,3])box(9+j*11,9,6,22,'black');break
 
  }
