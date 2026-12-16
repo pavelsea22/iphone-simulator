@@ -1,13 +1,14 @@
 const fs=require('fs'),cp=require('child_process'),assert=require('node:assert/strict')
 let paints=0,texts=[],elements={},noop=()=>{},clock=Date.now()
 Date.now=()=>clock
+const epoch=clock;global.performance={now:()=>clock-epoch}
 global.localStorage={}
 global.Path2D=class{}
 global.requestAnimationFrame=noop
 global.innerHeight=900;global.innerWidth=1200;global.devicePixelRatio=2;global.addEventListener=noop
 global.document={
  createElement:()=>({getContext:()=>new Proxy({canvas:{},fill:()=>paints++,stroke:()=>paints++,measureText:s=>({width:s.length*8}),fillText:t=>texts.push(String(t)),createLinearGradient:()=>({addColorStop:noop})},{get:(o,k)=>o[k]??noop})}),
- getElementById:id=>elements[id]??={focus:noop,blur:noop,style:{},classList:{toggle:noop}},addEventListener:noop
+ getElementById:id=>elements[id]??={focus:noop,blur:noop,setPointerCapture:noop,style:{},classList:{toggle:noop}},addEventListener:noop
 }
 const main=fs.readFileSync('main.js','utf8').replace(/const renderer=.*/, 'const renderer={setSize:noop,setPixelRatio:noop,render(){scene.updateMatrixWorld();camera.updateMatrixWorld()}}')
 const bin=fs.existsSync('node_modules/.bin/esbuild')?'node_modules/.bin/esbuild':'node_modules/@esbuild/darwin-arm64/bin/esbuild'
@@ -48,6 +49,13 @@ function boot(model){
  check(0,0,5.59,'screen');check(0,-45.7,5.56,'home')
 }
 function has(label){assert(texts.includes(label),label+' missing in '+texts.join(' '))}
+function longPress(x,y){
+ const point=new T.Vector3((x-160)*50/320,(240-y)*75/480,5.59).project(sim.camera)
+ const event={pointerId:1,clientX:(point.x+1)*600,clientY:(1-point.y)*450,button:0,preventDefault:noop}
+ elements.view.onpointerdown(event)
+ clock+=700;sim.tick()
+ elements.view.onpointerup(event);draw()
+}
 function next(){sim.swipe({x:270,y:220},{x:55,y:220},true);draw()}
 boot('iPhone')
 assert(!texts.includes('App Store'))
@@ -92,6 +100,24 @@ for(const model of ['iPhone 3G','iPhone 3GS','iPhone 4']){
  tap(255,y);has(['Turn On','Roll','Temperature','Piano'][j]);home();has(['Torch','Dice','Convert','Piano'][j]);home();store()
  }
  boot(model);next();has('Piano');has('Convert')
+ const slot={'iPhone 3G':2,'iPhone 3GS':4,'iPhone 4':1}[model]
+ const x=14+80*(slot%4),y=33+84*Math.floor(slot/4)
+ longPress(x+26,y+26);has('×');assert(!texts.includes('Delete'))
+ tap(x,y);has('Delete “Piano”?');next();has('Cancel')
+ tap(74,280);has('Piano');tap(x,y);tap(220,280)
+ assert(!texts.includes('Piano'));has('Convert')
+ home();home();longPress(40,58);tap(14,33)
+ assert(!texts.includes('Delete'));has('App Store');home()
+ boot(model);next();assert(!texts.includes('Piano'));has('Convert')
+ home();store();tap(256,387);has('INSTALL');tap(256,387);draw();tap(256,387);has('Piano')
+ if(model==='iPhone 4'){
+  home();longPress(120,58)
+  for(const label of ['Piano','Convert']){
+   tap(label==='Piano'?94:14,33);has('Delete “'+label+'”?');tap(220,280)
+  }
+  has('App Store');has('Dice');has('Torch')
+ }
+ sim.hardware('down');draw();has('Ringer');draw();assert(!texts.includes('Ringer'))
 }
 let thread=[]
 function say(body){
@@ -107,5 +133,5 @@ assert.match(say('When?'),/tomorrow at 4 pm/)
 assert.match(say('Do you remember my name?'),/Pavel/)
 say('Cancel it')
 assert.doesNotMatch(say('Remind me'),/coffee|Pike Place/i)
-console.log('All four models, hardware, original apps, Utilities, downloads, persistence and messaging passed.')
+console.log('All four models, hardware, original apps, Utilities, downloads, deletion, reinstall, persistence and messaging passed.')
 process.exit()

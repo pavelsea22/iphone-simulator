@@ -1,7 +1,7 @@
-import {model,year,four,curved,capacity} from './models'
+import {model,year,four,curved,capacity,serial} from './models'
 import * as T from 'three'
 import {surface,c} from './display'
-import {draw,action,swipe,hardware,unlockAudio,toggleAudio,typing} from './os'
+import {draw,action,hold,swipe,hardware,unlockAudio,toggleAudio,typing} from './os'
 const $=id=>document.getElementById(id),view=$('view'),scene=new T.Scene(),camera=new T.PerspectiveCamera(26,1,1,900)
 $('model').value=model
 $('year').textContent=year
@@ -92,7 +92,7 @@ rear.fillStyle='#191a1e';if(year===2007)rear.fillRect(0,870,500,180)
 rear.fillStyle=year===2007?'#393a3d':year===2008?'#87878a':'#c2c3c7';rear.textAlign='center'
 rear.font='39px Helvetica';rear.fillText('iPhone',250,722)
 rear.font='12px Helvetica';rear.fillText('Designed by Apple in California   Assembled in China',250,789)
-rear.fillText('Model No: A1203     FCC ID: BCGA1203     IC: 579C-A1203',250,806)
+rear.fillText('Model No: '+serial,250,806)
 rear.font='23px Helvetica';rear.fillText('FCC   CE  0682   ⓘ',250,839)
 if(!four){rear.strokeStyle=rear.fillStyle;rear.beginPath();rear.roundRect(216,744,68,24,5);rear.stroke();rear.font='17px Helvetica';rear.fillText(capacity+'GB',250,757)}
 rear.translate(250,233);rear.scale(1.12,1.12);rear.fill(new Path2D('M0 -32C-36 -51 -65 -14 -43 29C-21 72 -20 43 4 48C24 54 30 58 48 17C25 7 24 -19 42 -30C24 -47 9 -34 0 -32M0 -39Q-1 -64 25 -69Q26 -45 0 -39'))
@@ -129,15 +129,31 @@ function key(x,y,z,w,h,m,id,side=false){
 }
 key(16,57.37,1,10,2.9,chrome,'power')
 if(four){
- for(let y of [21,32])key(-29.3,y,1,5,5,silver,'volume',true)
+ for(let y of [21,32]){
+  key(-29.3,y,1,5,5,silver,'volume',true)
+  mesh(new T.BoxGeometry(.03,.32,2.6),dark,-30.03,y,1).name='volume'
+  if(y===32)mesh(new T.BoxGeometry(.03,2.6,.32),dark,-30.03,y,1).name='volume'
+ }
+ // Insulating breaks in the GSM frame and a recessed micro-SIM tray.
+ for(let x of [-29.3,29.3])mesh(new T.BoxGeometry(.04,1.15,7.04),dark,x,-35,.8)
+ mesh(new T.BoxGeometry(1.15,.04,7.04),dark,-11,57.6,.8)
+ const tray=new T.Shape()
+ tray.absarc(0,7,1.55,0,Math.PI)
+ tray.absarc(0,-7,1.55,Math.PI,2*Math.PI)
+ const outline=new T.BufferGeometry().setFromPoints(tray.getPoints(20))
+ const seam=new T.LineLoop(outline,new T.LineBasicMaterial({color:0x333337}))
+ seam.rotation.y=Math.PI/2;seam.position.set(29.32,-6,.8);phone.add(seam)
+ mesh(new T.CircleGeometry(.48,24),dark,29.34,-12.9,.8).rotation.y=Math.PI/2
 }else key(-30.44,26,1,21,3.1,chrome,'volume',true)
 key(four?-29.3:-30.48,44,1,6,3.2,dark,'mute',true)
+const muteMark=mesh(new T.BoxGeometry(.06,4.9,.85),solid(0xf46b1b),four?-29.83:-31.01,44,1.9)
 const mute=key(four?-29.8:-30.98,44,1.6,5.6,1.4,chrome,'mute',true)
 if(!four){key(0,56.83,1,18,2.8,dark);key(0,56.87,1,17.7,2.5,silver)
 circle(7,57.65,1,.5,dark,'y')}
-for(let [r,m] of [[2.8,chrome],[2.25,dark],[1.83,solid(0x222222)],[1.65,dark]])circle(-18,57.68-r*.05,1,r,m,'y')
-key(0,-56.9,1,22,3.4,chrome);key(0,-57,1,21.4,2.9,dark);key(0,-57.04,1,18,.6,solid(0x777777))
-for(let j of [-1,1])for(let i=0;i<9;i++)for(let k=-1;k<=1;k++)circle(j*(13.5+i),-57.54,1+k,.38,dark,'y')
+for(let [r,m] of [[2.8,chrome],[2.25,dark],[1.83,solid(0x222222)],[1.65,dark]])circle(-18,(four?57.76:57.68)-r*.05,1,r,m,'y')
+const portY=four?-56.91:-56.9
+key(0,portY,1,22,3.4,chrome);key(0,portY-.1,1,21.4,2.9,dark);key(0,portY-.14,1,18,.6,solid(0x777777))
+for(let j of [-1,1])for(let i=0;i<9;i++)for(let k=-1;k<=1;k++)circle(j*(13.5+i),four?-57.62:-57.54,1+k,.38,dark,'y')
 let zoom=1,panX=0,panY=0,target=null,dirty=true,drag=null,pointers=new Map(),distance
 function resize(){
  let w=innerWidth,h=innerHeight
@@ -159,6 +175,7 @@ $('less').onclick=()=>scale(zoom-.15);$('more').onclick=()=>scale(zoom+.15)
 $('sound').onclick=()=>{let off=toggleAudio();$('waves').setAttribute('d',off?'M16 9l6 6m0 -6l-6 6':'M16 8q4 4 0 8M19 5q7 7 0 14');$('sound').title=off?'Enable audio':'Mute audio'}
 const ray=new T.Raycaster()
 function hit(e){
+ ray.params.Line.threshold=.08
  ray.setFromCamera({x:e.clientX/innerWidth*2-1,y:1-e.clientY/innerHeight*2},camera)
  let h=ray.intersectObjects(phone.children)[0]
  if(!h)return {}
@@ -197,7 +214,7 @@ view.onpointermove=e=>{
 view.onpointerup=e=>{
  pointers.delete(e.pointerId)
  if(!drag)return
- if(!drag.pan){
+ if(!drag.pan&&!drag.held){
  if(drag.id==='screen'){if(drag.moved)swipe(drag,hit(e),true);else action(drag.x,drag.y)}
  else if(!drag.moved&&drag.id)hardware(drag.id,performance.now()-drag.time>900)
  }
@@ -213,8 +230,11 @@ document.addEventListener('keydown',e=>{
 })
 function tick(){
  if(target){phone.quaternion.slerp(target,.19);if(phone.quaternion.angleTo(target)<.001){phone.quaternion.copy(target);target=null}dirty=true}
+ if(drag?.id==='screen'&&!drag.pan&&!drag.moved&&drag.held===undefined&&performance.now()-drag.time>=600){
+  drag.held=hold(drag.x,drag.y)
+ }
  let state=draw()
- if(state){screen.material.map.needsUpdate=true;mute.position.z=state.silent?.35:1.6;dirty=true}
+ if(state){screen.material.map.needsUpdate=true;muteMark.visible=state.silent;mute.position.z=state.silent?.35:1.6;dirty=true}
  if(dirty){
  $('front').classList.toggle('active',Math.abs(phone.quaternion.w)>.999)
  $('back').classList.toggle('active',Math.abs(phone.quaternion.y)>.999)

@@ -19,7 +19,8 @@ function tone(f,len=.07,delay=0,type='sine',media=false){
  o.type=type;o.frequency.value=f;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.013*vol,t+.006);g.gain.exponentialRampToValueAtTime(.0001,t+len)
  o.connect(g).connect(ac.destination);o.start(t);o.stop(t+len+.02)
 }
-function notify(s,i=-1){banner=s;alert=i;expiry=Date.now()+(i<0?1200:3800);refresh=true}
+let volumeUntil=0
+function notify(s,i=-1){volumeUntil=0;banner=s;alert=i;expiry=Date.now()+(i<0?1200:3800);refresh=true}
 function receive(p){
  let i=p.i,t=threads[i],body=reply(i,p.body,t)
  t.push({body});pending=pending.filter(q=>q!==p)
@@ -50,12 +51,15 @@ export function typing(e){
  return true
 }
 function open(i,p=0){
+ stopEditing()
  if(app===20){memoStart=playStart=0}
  blur();app=i;page=p;chat=-1;photo=-1;input='';offset=0;call=0;animation=performance.now();refresh=true
 }
 export function hardware(id,long=false){
  refresh=true
  if(powerOff){if(id==='power'){powerOff=sleep=false;locked=true;tone(600)}return}
+ if(id==='home'&&editing){stopEditing();return}
+ if(id==='power')stopEditing()
  if(id==='power'&&long){shutdown=true;sleep=false;slider=0;return}
  if(id==='power'||id==='home'){
  blur();banner='';slider=0
@@ -64,18 +68,25 @@ export function hardware(id,long=false){
  if(id==='home'){if(!locked){if(app<0)springPage=0;open(-1)};return}
  sleep=locked=true;tone(210,.12,0,'triangle');return
  }
- if(id==='mute'){silent=!silent;notify(silent?'Silent':'Ringer on')}
- else {vol=Math.max(0,Math.min(16,vol+(id==='up'?1:-1)));notify('Volume  '+vol+' / 16')}
+ if(id==='mute'){silent=!silent;volumeUntil=Date.now()+1250}
+ else {vol=Math.max(0,Math.min(16,vol+(id==='up'?1:-1)));volumeUntil=Date.now()+1250}
  tone(750)
 }
-function target(x,y,w,h,fn){targets.push({x,y,w,h,fn})}
+function target(x,y,w,h,fn,tileId){targets.push({x,y,w,h,fn,tileId})}
+function at(x,y){return targets.findLast(b=>x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h)}
+export function hold(x,y){
+ if(app>=0||locked||shutdown||sleep||editing||!installed.length||at(x,y)?.tileId===undefined)return false
+ editing=refresh=true
+ return true
+}
 export function action(x,y){
  if(sleep)return
- for(let b of targets.slice().reverse())if(x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h){b.fn();refresh=true;return}
+ const b=at(x,y)
+ if(b){b.fn();refresh=true;return}
  if(focus)blur()
 }
 export function swipe(start,end,done){
- if(sleep)return
+ if(sleep||deleting!==null)return
  if((locked||shutdown)&&start.y>(shutdown?10:386)&&start.x<95){
  slider=Math.max(0,Math.min(212,(end.x??start.prevX??start.x)-start.x));if(end.x)start.prevX=end.x
  if(done){if(slider>165){if(shutdown){powerOff=sleep=true;shutdown=playing=false}else{locked=false;tone(820,.12)}}slider=0}
@@ -84,6 +95,17 @@ export function swipe(start,end,done){
  if(done&&Math.abs(end.x-start.x)>45){let k=end.x<start.x?1:-1;if(app<0)springPage=Math.max(0,Math.min(pageCount()-1,springPage+k));if(app===2&&photo>=0)photo=(photo+k+photos.length)%photos.length;if(app===7)city=(city+k+3)%3}
  }
  refresh=true
+}
+function volumeHUD(){
+ const off=!vol||(silent&&!playing)
+ box(82,160,156,156,'#101115cf',17)
+ txt(playing?'Volume':silent?'Silent':'Ringer',160,185,17)
+ path('M126 230H139L156 215V265L139 250H126Z','white')
+ if(off)line('M169 228L192 251M169 251L192 228','white',4)
+ else for(let r of [13,23,33]){
+  c.beginPath();c.arc(161,240,r,-.84,.84);c.strokeStyle='white';c.lineWidth=4;c.stroke()
+ }
+ for(let j=0;j<16;j++)box(97+j*8,289,6,8,!off&&j<vol?'white':'#57585a',1)
 }
 function time(d=now){return d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})}
 function status(){
@@ -94,14 +116,46 @@ function status(){
  txt(locked?'🔒':time(),160,11,13);if(playing)txt('▶',261,10,10)
  box(291,5,24,11,'white',2);box(315,8,2,5,'white');box(292,6,22,9,'#111',1);box(293,7,20,7,grad(7,7,'#e5ffd0','#56ce30','#9be85f'))
 }
-let springPage=0
+let springPage=0,editing=false,deleting=null
+function stopEditing(){editing=false;deleting=null}
+function deleteDialog(){
+ const id=deleting
+ // Only the dialog buttons may receive taps while confirming.
+ targets=[]
+ box(0,20,320,460,'#0007')
+ box(17,163,286,154,'#ffffffaa',14)
+ box(19,165,282,150,grad(165,150,'#455c80','#10254a'),12)
+ txt('Delete “'+apps[id]+'”?',160,193,20)
+ txt('You can reinstall it from the App Store.',160,229,14,'white',400,'center',264)
+ btn(28,258,128,46,'Cancel',()=>deleting=null)
+ btn(164,258,128,46,'Delete',()=>{
+  installed=installed.filter(item=>item!==id)
+  if(id===23)roll=5
+  if(id===24)degrees=20
+  springPage=Math.min(springPage,pageCount()-1)
+  deleting=null
+  if(!installed.length)stopEditing()
+  save()
+ },red)
+}
 function pageCount(){return Math.ceil((layout.length+installed.length)/16)}
 function tile(i,x,y){
+ if(editing){
+  c.save();c.translate(x+28,y+28)
+  c.rotate(.045*Math.sin(Date.now()/65+i*2));c.translate(-x-28,-y-28)
+ }
  icon(i,x,y,now)
  c.shadowColor='#000';c.shadowBlur=3;c.shadowOffsetY=2
  txt(apps[i],x+28.5,y+68,13,'white',600,'center',78);c.shadowBlur=c.shadowOffsetY=0
  if(!i&&unread.some(Boolean)){dot(x+54,y+4,12,'white');dot(x+54,y+4,10,'red');txt(unread.reduce((a,b)=>a+b),x+54,y+5,13)}
- target(x-9,y-6,76,81,()=>{origin=[x+28,y+28];open(i)})
+ if(editing){
+  c.restore()
+  if(installed.includes(i)){
+   dot(x+3,y+3,13,'white');dot(x+3,y+3,11,'#16171b')
+   txt('×',x+3,y+3,20)
+   target(x-11,y-10,35,35,()=>deleting=i)
+  }
+ }else target(x-9,y-6,76,81,()=>{origin=[x+28,y+28];open(i)},i)
 }
 function home(){
  if(four){
@@ -111,8 +165,17 @@ function home(){
  dot(x,y,r,'#14202b66');dot(x,y-1,r-1,grad(y-r,r*2,'#28374988','#ffffff99'));dot(x-r*.37,y-r*.5,r*.18,'white')
  }
  }
- box(0,389,320,91,grad(389,91,'#888','#444','#171717','#666'))
- for(let j=0;j<320;j+=3)box(j,390,1,90,'#fff2')
+ if(four){
+  box(0,422,320,58,grad(422,58,'#ffffffb0','#9ea7adaa','#383c43ee'))
+  box(0,422,320,1,'#fff9')
+  c.save();c.globalAlpha=.29;c.translate(0,455);c.scale(1,-.65)
+  for(let j=0;j<4;j++)icon(12+j,11+j*80,-57,now)
+  c.restore()
+  box(0,455,320,25,grad(455,25,'#30374200','#303742eb'))
+ }else{
+  box(0,389,320,91,grad(389,91,'#888','#444','#171717','#666'))
+  for(let j=0;j<320;j+=3)box(j,390,1,90,'#fff2')
+ }
  ;[...layout,...installed].slice(springPage*16,springPage*16+16).forEach((id,j)=>tile(id,11+j%4*80,30+Math.floor(j/4)*84))
  for(let j=0;j<4;j++)tile(12+j,11+j*80,397)
  if(pageCount()>1)for(let j=0;j<pageCount();j++){
@@ -253,7 +316,7 @@ function noteApp(){
 }
 function dial(){
  if(call){
- box(0,20,320,460,grad(20,460,'#426583','#061728'));txt(input,160,110,32);txt(page===2?'Simulated FaceTime':'Simulated call',160,166);if(page===2)landscape(2,218,172);txt(Math.floor((Date.now()-call)/1000)+' seconds',160,198)
+ box(0,20,320,460,grad(20,460,'#426583','#061728'));txt(input,160,110,32);txt(page===2?'Simulated FaceTime':'Simulated call',160,166);if(page===2)landscape(2,218,172);const elapsed=Math.floor((Date.now()-call)/1000);txt([Math.floor(elapsed/60),elapsed%60].map(v=>String(v).padStart(2,'0')).join(':'),160,198)
  btn(46,408,228,56,'End Call',()=>{call=0;page=0;input='';tone(300)},red,23);return
  }
  if(page){bar('Contacts','Keypad',()=>page=0);names.forEach((n,i)=>row(65+i*64,n,'(206) 555-010'+i,()=>{input=n;page=0}));return}
@@ -348,7 +411,7 @@ function store(){
  download={id,start:Date.now()};page=0
  },page===id?green:blue,13)
  })
- txt('Installed apps appear on your Home screen.',160,455,13,'#50647b',400)
+ txt('Hold a Home screen icon to delete downloads.',160,455,13,'#50647b',400)
 }
 function voiceMemos(){
  bar('Voice Memos')
@@ -440,8 +503,9 @@ export function draw(){
  if(playStart&&t-playStart>=memoDuration){playStart=0;refresh=true}
  if(playStart&&t-last>=50)tone(380+120*Math.sin((t-playStart)/240),.09,0,'sine',true)
  for(let p of pending)if(p.due<=t)receive(p)
+ if(volumeUntil&&t>=volumeUntil){volumeUntil=0;refresh=true}
  if(banner&&t>expiry){banner='';refresh=true}
- if(!refresh&&a===1&&t-last<(download||memoStart||playStart||app===8&&started||app===4&&page?50:1000))return
+ if(!refresh&&a===1&&t-last<(editing||download||memoStart||playStart||app===8&&started||app===4&&page?50:1000))return
  last=t;refresh=a<1;targets=[];now=new Date()
  box(0,0,320,480,'#040507')
  if(!sleep){
@@ -457,6 +521,8 @@ export function draw(){
  }
  status()
  if(banner){box(6,25,308,52,'#102246ee',9);txt(banner,160,52,16,'white',600,'center',292);target(6,25,308,52,()=>{if(alert>=0&&!locked){open(0);conversation(alert)}banner=''})}
+ if(volumeUntil&&!shutdown)volumeHUD()
+ if(deleting!==null)deleteDialog()
  if(brightness<1)box(0,0,320,480,'rgba(0,0,0,'+(1-brightness)+')')
  }
  return {silent}
