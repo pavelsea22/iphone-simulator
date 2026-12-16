@@ -45,7 +45,7 @@ function loft(profiles,mat){
 const back=four?-3.75:curved?-6.7:-5.8
 const plastic=new T.MeshStandardMaterial({color:0x191a20,roughness:.17})
 if(four){
- // Fixed studio lights reflected by the steel only. Match the panorama at its seam.
+ // The glass and steel reflect the same fixed studio lights.
  const studio=surface(1024,512)
  const sky=studio.createLinearGradient(0,0,0,512)
  for(const [stop,color] of [[0,'#ffffff'],[.38,'#b5bfcb'],[.47,'#454951'],[.52,'#717780'],[.65,'#ecebea'],[1,'#95999d']])sky.addColorStop(stop,color)
@@ -63,7 +63,11 @@ if(four){
  loft([[57,111,8.5,back],[57,111,8.5,-3],[58.2,114.8,9.3,-2.9],lower],steel)
  loft([lower,upper],steel)
  loft([upper,[58.2,114.8,9.3,4.5],[57,111,8.5,4.6],[57,111,8.5,5.56]],steel)
- cap(57,111,8.5,back,dark,true)
+ const glass=new T.MeshPhysicalMaterial({
+  name:'Black glass',color:0x060709,metalness:0,roughness:.14,
+  ior:1.5,specularIntensity:.5,envMap:environment,envMapIntensity:.65
+ })
+ cap(57,111,8.5,back,glass,true)
 }else{
 if(curved)loft([[49,103,6,back],[54,108,8,-6.2],[59,113,10,-4.8],[61,115,10.5,-2],[61,115,10.5,3.3]],plastic)
 else loft([[49,103,6,-5.8],[52,106,7,-5.6],[55,109,8,-5],[58,112,9,-3.7],[60,114,10,-2],[61,115,10.5,0],[61,115,10.5,3.3]],silver)

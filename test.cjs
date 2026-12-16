@@ -53,6 +53,15 @@ boot('iPhone')
 assert(!texts.includes('App Store'))
 for(const model of ['iPhone 3G','iPhone 3GS','iPhone 4']){
  boot(model)
+ // Sample outside the transparent rear lettering layer.
+ const rearRay=new T.Raycaster(new T.Vector3(26,0,-100),new T.Vector3(0,0,1))
+ const rear=rearRay.intersectObjects(sim.phone.children)[0].object.material
+ assert.equal(rear.name==='Black glass',model==='iPhone 4')
+ if(model==='iPhone 4'){
+  assert(rear.isMeshPhysicalMaterial && rear.metalness===0 && rear.roughness<.2)
+  assert(rear.color.r<.01 && rear.color.g<.01 && rear.color.b<.01)
+  assert(rear.envMapIntensity>0 && rear.envMapIntensity<1)
+ }
  for(const axis of [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0]]){
   const direction=new T.Vector3(...axis)
   const ray=new T.Raycaster(direction.clone().multiplyScalar(100).add(new T.Vector3(0,0,-2)),direction.negate())
@@ -61,6 +70,7 @@ for(const model of ['iPhone 3G','iPhone 3GS','iPhone 4']){
   if(model==='iPhone 4'){
    assert(material.metalness>.9 && material.roughness<.4)
    assert.equal(material.envMap.mapping,T.EquirectangularReflectionMapping)
+   assert.equal(rear.envMap,material.envMap)
   }
  }
  has('App Store');has('iTunes');has(model==='iPhone 3G'?'Text':'Messages')
