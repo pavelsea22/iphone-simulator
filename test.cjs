@@ -53,6 +53,16 @@ boot('iPhone')
 assert(!texts.includes('App Store'))
 for(const model of ['iPhone 3G','iPhone 3GS','iPhone 4']){
  boot(model)
+ for(const axis of [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0]]){
+  const direction=new T.Vector3(...axis)
+  const ray=new T.Raycaster(direction.clone().multiplyScalar(100).add(new T.Vector3(0,0,-2)),direction.negate())
+  const material=ray.intersectObjects(sim.phone.children)[0].object.material
+  assert.equal(material.name==='Stainless steel',model==='iPhone 4')
+  if(model==='iPhone 4'){
+   assert(material.metalness>.9 && material.roughness<.4)
+   assert.equal(material.envMap.mapping,T.EquirectangularReflectionMapping)
+  }
+ }
  has('App Store');has('iTunes');has(model==='iPhone 3G'?'Text':'Messages')
  if(model==='iPhone 3G'){
  has('Contacts');assert(!texts.includes('Compass'));assert(!texts.includes('Voice Memos'))
