@@ -1,7 +1,7 @@
 // The simulator uses 320-wide input coordinates. Render at the native
 // 750 × 1334 resolution and keep the same hit coordinates as older apps.
 import {c,box,grad,txt,dot,line,path,surface} from './display'
-import {utilities} from './models'
+import {utilities,recent,seven,eleven} from './models'
 
 const white='#fff',black='#111',blue='#007aff'
 const green=['#76fa72','#0bce34'],sky=['#19cafa','#126ef5']
@@ -11,6 +11,14 @@ const backgrounds=[
  '#ffc200','#ff4141','#1cc8c0','#343442',white,white,['#35d5ee','#0094da'],white,black,
  ['#ffbb28','#ff7800'],white,green,['#ffdc42','#ffb216'],['#e55cf9','#8a2acb']
 ]
+if(recent){
+ backgrounds[15]=white
+ backgrounds[29]=white
+ backgrounds[30]='#26272a'
+ backgrounds[16]='#cdcfd3'
+ if(!seven)backgrounds[28]='#161719'
+ backgrounds.push(white,white,eleven?'#d6e8f2':white,'#ff9500','#17163a')
+}
 function ring(x,y,r,color,width=1){
  c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.strokeStyle=color;c.lineWidth=width;c.stroke()
 }
@@ -19,8 +27,8 @@ function ticks(n,r,len,width,col){
  for(let j=0;j<n;j++){box(-width/2,-r,width,typeof len==='function'?len(j):len,col);c.rotate(2*Math.PI/n)}
  c.restore()
 }
-function note(){
- path('M23 41V16Q23 14 25 14L42 10Q44 10 44 12V36H41V20L26 23V41Z',white)
+function note(ink=white){
+ path('M23 41V16Q23 14 25 14L42 10Q44 10 44 12V36H41V20L26 23V41Z',ink)
  for(let [x,y] of [[19,42],[37,37]]){c.beginPath();c.ellipse(x,y,7,5,-.32,0,7);c.fill()}
 }
 function clock(date){
@@ -80,13 +88,18 @@ export function flatIcon(id,x,y,date){
   dot(28.5,28.5,25,id===14?grad(4,49,'#04d9ff','#095fff'):black)
   ticks(64,24,j=>j%2?2:4,.65,white)
   path('M44 12L25 25L32 32Z','#ff382b');path('M13 45L25 25L32 32Z',white);break
- case 15:note();break
+ case 15:note(recent?grad(10,35,'#fa3352','#a256db','#4389f9'):white);break
  case 16:
   dot(27,23,10,'#888');box(10,34,34,15,'#888',8)
   ;['#ff4841','#ffba24','#38d479',blue].forEach((v,j)=>box(50,j*14,7,14,v));break
  case 17:
   path('M28 4L35 20L54 22L40 34L44 52L28 42L12 52L16 34L2 22L21 20Z','#ffffff80');note();break
  case 18:
+  if(recent&&!seven){
+   c.lineCap='round'
+   line('M10 35H35M16 44L34 12M24 12L42 44M41 35H48',white,5)
+   break
+  }
   ring(28.5,28.5,23,white,2)
   line('M10 33H47M15 43L30 14M29 19L42 42',white,4)
   path('M12 48L13 41L17 44ZM40 40Q48 41 46 47L41 45Z',white);break
@@ -106,15 +119,40 @@ export function flatIcon(id,x,y,date){
   for(let [a,b,r,f] of [[20,20,17,'#177aff'],[40,32,15,'#ed3898'],[20,41,12,'#56d742'],[40,10,7,'#ffb300']])dot(a,b,r,grad(b-r,r*2,f+'dd',f+'77'))
   break
  case 28:
+  if(recent&&!seven){txt('tv',32,30,26,white,600);dot(11,29,5,white);break}
   box(0,0,57,19,black);for(let j=-10;j<60;j+=15)path('M'+j+' 0h8l7 9h-8zM'+(j+7)+' 10h8l-7 9h-8z',white);break
  case 29:
+  if(recent){
+   path('M10 12H21L47 38V46H37L10 20ZM10 24L21 35V46H10ZM36 12H47V33L36 22Z','#ff3455')
+   break
+  }
   ;['#ddd','#56a3da','#ff6044','#fed32c'].forEach((f,j)=>{box(0,5+j*13,57,15,f);txt(['News','Art','Travel','SPORT'][j],28,12+j*13,10,j?white:black)});break
  case 30:
+  if(recent){
+   ;['#55bfd9','#ffb643','#ff514d','#69d292'].forEach((col,i)=>box(6,8+i*6,45,21,col,3))
+   path('M0 32H20Q28 42 37 32H57V57H0','#353637');break
+  }
   ;['#ff9a14','#189bd6','#57bd40','#ef4640'].forEach((f,j)=>{box(1,1+j*14,55,17,f,3);txt(['✈','▣','●','★'][j],28,9+j*14,11)});break
  case 31:path('M8 15Q19 12 27 18V45Q17 39 8 42ZM30 18Q38 12 49 15V42Q40 39 30 45Z',white);break
  case 32:path('M38 30C34 26 21 18 27 11Q33 5 38 12Q44 5 49 11C55 18 42 26 38 30',grad(8,22,'#ff2255','#ff4d3e'));break
  case 33:box(6,15,31,27,white,5);path('M39 22L51 15V42L39 35Z',white);break
  case 34:dot(28,23,14,white);box(22,30,12,12,white,2);box(23,44,10,3,white);break
+ case 36:
+  for(let j=0;j<4;j++){
+   c.save();c.translate(28,29);c.scale(1-j*.2,1-j*.2)
+   path('M-24 -4L0 -24L24 -4H20V19H-20V-4Z',['#ff931b','#ffbe10','#ffe477','#fff'][j]);c.restore()
+  }break
+ case 37:
+  box(6,11,19,14,'#319dff',3);box(6,15,45,30,'#168afb',4);box(6,19,45,26,grad(19,26,'#65d3ff','#1987fa'),4);break
+ case 38:
+  dot(28,28,25,'#53c65d');dot(28,28,21,'#a2e57c')
+  path('M28 28L10 17Q16 5 28 5Z',white);dot(28,28,9,white);dot(28,28,6,blue);break
+ case 39:
+  for(const x of [18,39]){dot(x,17,7,white);box(x-9,26,18,19,white,6)}break
+ case 40:
+  for(const [y,col] of [[35,'#46d7fb'],[23,'#ff466f']]){
+   c.save();c.translate(28,y);c.scale(1,.64);c.rotate(.785);box(-16,-16,32,32,col,6);c.restore()
+  }break
  case 35:
   for(const r of [12,19])ring(28,25,r,white,2)
   dot(28,25,5,white);box(23,32,10,19,white,5);break
@@ -157,7 +195,8 @@ export function status8(time,light,wifi,quiet,playing,airplane){
  if(!light)box(0,0,320,20,'#f8f8f8')
  if(airplane)txt('✈',13,10,14,ink)
  else{
- for(let j=0;j<5;j++)dot(5+j*5,9,2,ink)
+ if(recent&&!seven){for(let j=0;j<4;j++)box(5+j*4,12-j*2,3,3+j*2,ink,1)}
+ else for(let j=0;j<5;j++)dot(5+j*5,9,2,ink)
  txt('AT&T',44,10,10,ink,400)
  }
  if(wifi){

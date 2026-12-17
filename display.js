@@ -1,18 +1,18 @@
 import {flatIcon} from './ios8'
 import artwork from './icons.json'
-import {year,six,five,screenHeight,four,ios5,modern,utilities} from './models'
+import {year,recent,seven,notch,eleven,topInset,fullHeight,flat,five,screenHeight,four,ios5,modern,utilities} from './models'
 export function surface(w,h,s=1){
  const a=document.createElement('canvas');a.width=w*s;a.height=h*s
  const c=a.getContext('2d');c.scale(s,s);c.textBaseline='middle'
  return c
 }
-export const c=six?surface(750,1334):surface(320,screenHeight,four?2:1)
-if(six)c.scale(750/320,1334/568)
+export const c=notch?(eleven?surface(828,1792):surface(1125,2436)):flat?surface(750,1334):surface(320,screenHeight,four?2:1)
+if(flat){c.scale(c.canvas.width/320,c.canvas.height/fullHeight);c.translate(0,topInset)}
 export function grad(y,h,...colors){
  const g=c.createLinearGradient(0,y,0,y+h);colors.forEach((v,i)=>g.addColorStop(i/(colors.length-1),v));return g
 }
 export function box(x,y,w,h,f,r=0){c.fillStyle=f;c.beginPath();c.roundRect(x,y,w,h,r);c.fill()}
-export const fontFamily=four?'px "Helvetica Neue",Helvetica,Arial,sans-serif':'px Helvetica,Arial,sans-serif'
+export const fontFamily=recent?'px -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif':four?'px "Helvetica Neue",Helvetica,Arial,sans-serif':'px Helvetica,Arial,sans-serif'
 export function txt(t,x,y,size=16,f='white',weight=600,align='center',max=315){
  c.fillStyle=f;c.textAlign=align;c.font=weight+' '+size+fontFamily;c.fillText(t,x,y,max)
 }
@@ -20,9 +20,15 @@ export function dot(x,y,r,f){c.fillStyle=f;c.beginPath();c.arc(x,y,r,0,Math.PI*2
 export function line(p,f,w=1){c.strokeStyle=f;c.lineWidth=w;c.stroke(new Path2D(p))}
 export function path(p,f){c.fillStyle=f;c.fill(new Path2D(p))}
 export const apps=['Text','Calendar','Photos','Camera','YouTube','Stocks','Maps','Weather','Clock','Calculator','Notes','Settings','Phone','Mail','Safari','iPod','Contacts','iTunes','App Store','Compass','Voice Memos','Utilities','Torch','Dice','Convert','Piano','Reminders','Game Center','Videos','Newsstand','Passbook']
-if(six){
+if(flat){
  apps.push('iBooks','Health','FaceTime','Tips','Podcasts')
  apps[17]='iTunes Store';apps[21]='Extras'
+}
+if(recent){
+ apps.push('Home','Files',eleven?'Find My':'Find iPhone','Friends','Shortcuts')
+ apps[29]='News';apps[30]='Wallet'
+ if(!seven)apps[28]='TV'
+ if(eleven){apps[31]='Books';apps[21]='Utilities'}
 }
 if(ios5)apps[15]='Music'
 if(modern)apps[0]='Messages'
@@ -31,7 +37,7 @@ const colors=['25b300 b3ff2a','f00 fff','50b9ff fff','aaa 333','c89661 754426','
 // Use the canvas variants below for designs that changed between releases.
 const tiles=[]
 export const iconsReady=Promise.all(apps.map((name,id)=>{
- if(six||typeof Image==='undefined'||!artwork[name])return
+ if(flat||typeof Image==='undefined'||!artwork[name])return
  if(!five&&[2,5,6,11,17].includes(id))return
  if(year===2007&&id===9)return
  if(!four&&id===8)return
@@ -44,7 +50,7 @@ export const iconsReady=Promise.all(apps.map((name,id)=>{
  })
 }))
 export function icon(i,x,y,d){
- if(six)return flatIcon(i,x,y,d)
+ if(flat)return flatIcon(i,x,y,d)
  c.save();c.translate(x,y)
  if(tiles[i]){
   c.beginPath();c.roundRect(0,0,57,57,11);c.clip()

@@ -1,5 +1,6 @@
 const fs=require('fs'),cp=require('child_process'),assert=require('node:assert/strict')
 require('./media.js')
+require('./wallpapers.js')
 let images=[],paints=0,texts=[],elements={},noop=()=>{},clock=Date.now()
 Date.now=()=>clock
 const epoch=clock;global.performance={now:()=>clock-epoch}
@@ -57,13 +58,13 @@ function boot(model){
  const panel=sim.phone.children.find(o=>o.position.z===5.59).material
  const {width,height}=panel.map.image
  const retina=['iPhone 4','iPhone 4S','iPhone 5'].includes(model)
- assert.deepEqual([width,height],model==='iPhone 6'?[750,1334]:retina?[640,model==='iPhone 5'?1136:960]:[320,480])
+ assert.deepEqual([width,height],model==='iPhone 11'?[828,1792]:model==='iPhone X'?[1125,2436]:/iPhone [678]/.test(model)?[750,1334]:retina?[640,model==='iPhone 5'?1136:960]:[320,480])
  const shader={...T.ShaderLib.basic}
  panel.onBeforeCompile(shader)
  assert(shader.vertexShader.includes('eyeRay=-mvPosition.xyz'))
  assert(shader.fragmentShader.includes('float glare'))
  draw()
- check(0,0,5.59,'screen');check(0,model==='iPhone 6'?-60.1:model==='iPhone 5'?-53.2:-45.7,5.56,'home')
+ check(0,0,5.59,'screen');if(!['iPhone X','iPhone 11'].includes(model))check(0,/iPhone [678]/.test(model)?-60.1:model==='iPhone 5'?-53.2:-45.7,5.56,'home')
 }
 function has(label){assert(texts.includes(label),label+' missing in '+texts.join(' '))}
 function longPress(x,y){
@@ -311,19 +312,45 @@ assert.equal(JSON.parse(localStorage.iphone07).ringtone,'Sonar')
 tap(120,390);has('Incoming call');tap(222,296);has('Simulated call');home()
 launch(8);tap(150,455);has('Alarm off');has('Alarm');home()
 delete global.AudioContext
+for(const [model,year,version] of [['iPhone 7',2016,'10.0'],['iPhone 8',2017,'11.0'],['iPhone X',2017,'11.1'],['iPhone 11',2019,'13.0']]){
+ boot(model)
+ const notch=['iPhone X','iPhone 11'].includes(model),last=model==='iPhone 11'
+ assert.equal(elements.year.textContent,year)
+ const goHome=()=>{
+  if(notch)sim.swipe({x:157,y:659},{x:158,y:464},true)
+  else sim.hardware('home')
+  draw();has('Wallet');has('News')
+ }
+ if(notch)check(0,-60,5.59,'screen')
+ const tile=j=>tap(47+75*(j%4),(notch?61:51)+Math.floor(j/4)*(notch?82:75))
+ has('Home');has(model==='iPhone 7'?'Videos':'TV')
+ tile(last?19:18);assert(texts.some(t=>t.startsWith('iOS '+version)));goHome()
+ tile(last?17:16);has('My Home');tap(55,244);goHome()
+ tile(3);has('PHOTO');goHome()
+ for(let i=0;i<(last?20:19);i++){tile(i);goHome()}
+ next();has('Calculator');if(model!=='iPhone 7')has('Files')
+ if(last)has('Shortcuts')
+ for(let i=0;i<(model==='iPhone 7'?7:last?7:8);i++){tile(i);sim.hardware('home');draw();has('Calculator')}
+ goHome()
+ sim.swipe(notch?{x:272,y:-2}:{x:120,y:566},notch?{x:270,y:223}:{x:120,y:279},true);draw();has('Wi-Fi');goHome()
+ sim.hardware('power');draw();sim.hardware('power');draw()
+ has(notch?'Swipe up to open':'Press home to open')
+ goHome()
+ sim.hardware('home',true);draw();has('Type a request');goHome()
+}
 let thread=[]
 function say(body){
  thread.push({mine:true,body})
  let answer=sim.reply(0,body,thread);thread.push({body:answer});return answer
 }
-say('My name is Pavel')
+say('My name is Casey')
 say('Coffee tomorrow at 2?')
 say('Actually make it 4 pm instead')
-say('Meet at Pike Place?')
-assert.match(say('Where?'),/Pike Place/)
+say('Meet at Maple Park?')
+assert.match(say('Where?'),/Maple Park/)
 assert.match(say('When?'),/tomorrow at 4 pm/)
-assert.match(say('Do you remember my name?'),/Pavel/)
+assert.match(say('Do you remember my name?'),/Casey/)
 say('Cancel it')
-assert.doesNotMatch(say('Remind me'),/coffee|Pike Place/i)
-console.log('All seven models, iOS 8 Home screen, Control Center, Do Not Disturb, Passbook, Siri, Notification Center, Reminders, Game Center, hardware, original apps, Utilities, downloads, deletion, reinstall, persistence and messaging passed.')
+assert.doesNotMatch(say('Remind me'),/coffee|Maple Park/i)
+console.log('All eleven models, iOS 8 Home screen, Control Center, Do Not Disturb, Passbook, Siri, Notification Center, Reminders, Game Center, hardware, original apps, Utilities, downloads, deletion, reinstall, persistence and messaging passed.')
 process.exit()

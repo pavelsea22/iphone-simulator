@@ -4,6 +4,6 @@ const code=cp.execFileSync(bin,['main.js','--bundle','--minify','--legal-comment
 const html=fs.readFileSync('shell.html','utf8').replace('/*bundle*/',()=> '/*'+fs.readFileSync('node_modules/three/LICENSE','utf8')+'*/\n'+code)
 fs.writeFileSync('index.html',html)
 if(process.argv.includes('--standalone')){
- const media=fs.readFileSync('media.js','utf8')
- fs.writeFileSync('standalone.html',html.replace('<script src="media.js"></script>',()=>'<script>'+media+'</script>'))
+ const media=fs.readFileSync('media.js','utf8')+'\n'+fs.readFileSync('wallpapers.js','utf8')
+ fs.writeFileSync('standalone.html',html.replace('<script src="wallpapers.js"></script>','').replace('<script src="media.js"></script>',()=>'<script>'+media+'</script>'))
 }

@@ -1,4 +1,4 @@
-import {model,year,six,five,screenHeight,four,ios5,curved,capacity,serial} from './models'
+import {model,year,recent,seven,notch,eleven,topInset,fullHeight,body as dimensions,flat,five,screenHeight,four,ios5,curved,capacity,serial} from './models'
 import * as T from 'three'
 import {surface,c} from './display'
 import {draw,action,hold,swipe,hardware,unlockAudio,toggleAudio,typing} from './os'
@@ -42,7 +42,9 @@ function loft(profiles,mat){
  let g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(index);g.computeVertexNormals()
  return mesh(g,mat)
 }
-const back=six?-1.34:five?-2.04:four?-3.75:curved?-6.7:-5.8
+const [width,height,depth]=dimensions||[67,138.1,6.9]
+const edge=width/2, end=height/2, mid=5.56-depth/2
+const back=recent?5.56-depth:flat?-1.34:five?-2.04:four?-3.75:curved?-6.7:-5.8
 const plastic=new T.MeshStandardMaterial({color:0x191a20,roughness:.17})
 {
  // The glass and steel reflect the same fixed studio lights.
@@ -62,10 +64,28 @@ const plastic=new T.MeshStandardMaterial({color:0x191a20,roughness:.17})
  const steel=new T.MeshStandardMaterial({name:'Stainless steel',color:0xced1d4,metalness:.97,roughness:.24,envMap:environment,envMapIntensity:1.3})
  Object.assign(silver,{envMap:environment,metalness:.78,roughness:four?.27:.45,envMapIntensity:1.08})
  if(five)silver.color.setHex(0x666b76)
- if(six)silver.color.setHex(0xa1a0a3)
+ if(flat)silver.color.setHex(0xa1a0a3)
  if(!four){
   plastic.envMap=environment;plastic.envMapIntensity=.68
- }else if(six){
+ }else if(recent){
+  const frame=steel.clone()
+  frame.name=notch&&!eleven?'Polished stainless steel':'Anodized aluminum'
+  frame.color.setHex(seven?0x303136:eleven?0x424248:0x595960)
+  frame.roughness=notch&&!eleven?.15:.38
+  const glass=new T.MeshPhysicalMaterial({name:'Rear glass',color:eleven?0x09090c:0x151519,roughness:.15,envMap:environment,envMapIntensity:.68,clearcoat:.35})
+  const profile=[]
+  for(let i=0;i<=24;i++){
+   const a=(i-12)*Math.PI/24,inset=depth/2*(1-Math.cos(a))
+   profile.push([width-2*inset,height-2*inset,(notch?12:10.5)-inset,mid+depth/2*Math.sin(a)])
+  }
+  loft(profile.slice(0,7),seven?frame:glass)
+  loft(profile.slice(6,19),frame)
+  loft(profile.slice(18),new T.MeshStandardMaterial({color:0x050508,roughness:.2,envMap:environment}))
+  cap(...profile[0],seven?frame:glass,true)
+  for(const x of [-edge,edge])for(const y of [end-15,15-end])
+   mesh(new T.BoxGeometry(.06,1,depth*.66),dark,x,y,mid)
+  silver.copy(frame)
+ }else if(flat){
   const aluminum=steel.clone()
   Object.assign(aluminum,{name:'Space gray aluminum',roughness:.46,metalness:.69})
   aluminum.color.setHex(0x99989a)
@@ -153,16 +173,56 @@ if(!four)cap(49.05,103.05,6,back,curved?plastic:silver,true)
 let rear=surface(500,1040,2)
 rear.fillStyle='#191a1e';if(year===2007)rear.fillRect(0,870,500,180)
 rear.fillStyle=year===2007?'#393a3d':year===2008?'#87878a':'#c2c3c7';rear.textAlign='center'
-if(six)rear.fillStyle='#434349'
+if(flat)rear.fillStyle=recent?'#87888d':'#434349'
+if(!eleven){
 rear.font='39px Helvetica';rear.fillText('iPhone',250,722)
+if(!recent||seven){
 rear.font='12px Helvetica';rear.fillText('Designed by Apple in California   Assembled in China',250,789)
 rear.fillText('Model No: '+serial,250,806)
 rear.font='23px Helvetica';rear.fillText('FCC   CE  0682   ⓘ',250,839)
 if(!four){rear.strokeStyle=rear.fillStyle;rear.beginPath();rear.roundRect(216,744,68,24,5);rear.stroke();rear.font='17px Helvetica';rear.fillText(capacity+'GB',250,757)}
-rear.translate(250,six?177:233);rear.scale(1.12,1.12);rear.fill(new Path2D('M0 -32C-36 -51 -65 -14 -43 29C-21 72 -20 43 4 48C24 54 30 58 48 17C25 7 24 -19 42 -30C24 -47 9 -34 0 -32M0 -39Q-1 -64 25 -69Q26 -45 0 -39'))
-cap(49,103,6,back-(six||five ? .05 : .015),material(rear),true)
+}}
+rear.translate(250,eleven?520:flat?177:233);rear.scale(1.12,1.12);rear.fill(new Path2D('M0 -32C-36 -51 -65 -14 -43 29C-21 72 -20 43 4 48C24 54 30 58 48 17C25 7 24 -19 42 -30C24 -47 9 -34 0 -32M0 -39Q-1 -64 25 -69Q26 -45 0 -39'))
+cap(49,103,6,back-(flat||five ? .05 : .015),material(rear),true)
 const faceH=five?1222:1110, lensY=five?54:47
-if(six){
+if(recent){
+ // Lens stack sits above the glass. X has a vertical pill, 11 a raised square.
+ const x=edge-(notch?12:11),y=end-(notch?12:10)
+ function lens(cy,z){
+  const rim=mesh(new T.CylinderGeometry(5.35,5.35,1.05,64),silver,x,cy,z-.49)
+  rim.rotation.x=Math.PI/2
+  for(const [i,r] of [5,4.45,3.55,2.8,1.75].entries())
+   circle(x,cy,z-1.04-i*.04,r,solid([0x08090c,0x151720,0x07080b,0x232639,0x070a18][i]))
+  circle(x+.7,cy+.8,z-1.25,.53,solid(0x526288))
+ }
+ function flash(fx,fy,z){
+  circle(fx,fy,z,2.2,silver);circle(fx,fy,z-.05,1.9,solid(0xffefcc))
+  circle(fx-.44,fy+.44,z-.09,.8,solid(0xfff9ea))
+ }
+ if(notch){
+  const cx=eleven?x-5:x,cy=y-6.5
+  for(let j=0;j<2;j++){
+   const w=eleven?26:12.6,h=eleven?27:26
+   const island=cap(w-j,h-j,6.2-j*.5,back-.84-j*.06,j?(eleven?solid(0x29292e):dark):silver,true)
+   island.position.set(cx,cy,island.position.z)
+   if(!j)loft([[w,h,6.2,back-.84],[w,h,6.2,back]],silver).position.set(cx,cy,0)
+  }
+  lens(y,back-.92);lens(y-13,back-.92)
+  flash(eleven?x-11:x,cy,back-1)
+  circle(eleven?x-11:x+4,eleven?cy-6:cy,back-1,.7,dark)
+ }else{
+  lens(y,back);flash(x-12,y,back-.11);circle(x-7.5,y,back-.12,.68,dark)
+ }
+}
+if(notch){
+ cap(width-depth,height-depth,12-depth/2,5.56,solid(0x030305))
+ // The speaker and sensors occupy the cutout above the display.
+ const y=eleven?67.3:65.1
+ mesh(new T.BoxGeometry(10,1.1,.03),solid(0x292a30),0,y,5.65)
+ for(let i=-12;i<=12;i++)mesh(new T.BoxGeometry(.16,.8,.04),dark,i*.38,y,5.69)
+ for(const [r,col] of [[1.2,0x161821],[.78,0x252842],[.45,0x0b0d16]])
+  mesh(new T.CircleGeometry(r,32),solid(col),-8,y,5.72-r*.04)
+}else if(flat){
  const front=surface(601,1312,2)
  front.fillStyle='#090a0c';front.fillRect(0,0,601,1312)
  function detail(x,y,w,h,color){
@@ -175,11 +235,13 @@ if(six){
  ;['#999','#292929','#555','#ddd','#222'].forEach((v,i)=>ring.addColorStop(i/4,v))
  detail(300,1257,109,109,ring);detail(300,1257,100,100,'#09090b')
  cap(60.1,131.2,7,5.56,material(front))
+ if(!recent){
  const rim=mesh(new T.CylinderGeometry(3.7,3.7,.85,64),silver,23.2,59.5,back-.39)
  rim.rotation.x=Math.PI/2
  for(const [r,z,m] of [[3.5,.85,dark],[2.3,.87,solid(0x202333)],[1.6,.9,dark],[.83,.92,solid(0x303857)]])circle(23.2,59.5,back-z,r,m)
  circle(17.7,59.5,back-.06,.65,dark)
  circle(13.5,59.5,back-.06,2.2,silver);circle(13.5,59.5,back-.09,1.96,solid(0xffedce))
+ }
 }else{
 let face=surface(570,faceH,2),gl=face.createLinearGradient(0,0,475,1110)
 ;['#36383c','#15171a','#070708','#131417','#040405'].forEach((v,i)=>gl.addColorStop(i/4,v))
@@ -200,7 +262,7 @@ if(four){
 }
 cap(57,faceH/10,8.5,5.56,material(face))
 }
-const screen=mesh(new T.PlaneGeometry(six?58.5:50,six?104.05:screenHeight*50/320),material(c),0,0,5.59)
+const screen=notch?cap(eleven?64.6:62.4,eleven?139.8:135.1,eleven?7.1:8.1,5.59,material(c)):mesh(new T.PlaneGeometry(flat?58.5:50,flat?104.05:screenHeight*50/320),material(c),0,0,5.59)
 // Shade the display in linear light using the actual angle to the cover glass.
 screen.material.onBeforeCompile=shader=>{
  const varyings='varying vec3 eyeRay, glassNormal;\n'
@@ -221,8 +283,8 @@ function circle(x,y,z,r,m,axis='z'){
  else o.rotation.x=y>0?-Math.PI/2:Math.PI/2
  return o
 }
-if(!six)for(let [r,m] of [[3.4,chrome],[2.9,dark],[2.15,solid(0x343745)],[1.55,solid(0x0a0e1b)],[.9,solid(0x212845)]])circle(21,lensY,back-.2+r*.04,r,m)
-if(!six)circle(21.4,lensY+.4,back-.25,.38,solid(0x818ab7))
+if(!flat)for(let [r,m] of [[3.4,chrome],[2.9,dark],[2.15,solid(0x343745)],[1.55,solid(0x0a0e1b)],[.9,solid(0x212845)]])circle(21,lensY,back-.2+r*.04,r,m)
+if(!flat)circle(21.4,lensY+.4,back-.25,.38,solid(0x818ab7))
 function key(x,y,z,w,h,m,id,side=false){
  let s=new T.Shape(),r=h/2;s.absarc(w/2-r,0,r,-Math.PI/2,Math.PI/2);s.absarc(-w/2+r,0,r,Math.PI/2,1.5*Math.PI)
  let o=mesh(new T.ExtrudeGeometry(s,{depth:.52,bevelThickness:.2,bevelSize:.18,bevelSegments:5}),m,x,y,z)
@@ -231,7 +293,21 @@ function key(x,y,z,w,h,m,id,side=false){
  o.name=id||'';return o
 }
 let mute,muteMark
-if(six){
+if(recent){
+ key(edge-.05,35,mid,notch?17:11,2.4,silver,'power',true).rotation.y=Math.PI/2
+ for(const [id,y] of [['up',36],['down',23]])key(.05-edge,y,mid,10,2.4,silver,id,true)
+ key(.05-edge,49,mid,6,3,dark,'mute',true)
+ muteMark=mesh(new T.BoxGeometry(.08,4.9,.8),solid(0xf46b1b),-edge-.52,49,mid+.8)
+ mute=key(-edge-.35,49,mid,5.6,1.4,silver,'mute',true)
+ key(0,-end+.56,mid,8.4,2.65,dark)
+ for(const sign of [-1,1]){
+  circle(sign*6,-end-.06,mid,.6,dark,'y')
+  for(let i=0;i<6;i++)circle(sign*(9+i*2.4),-end-.07,mid,.8,dark,'y')
+ }
+ key(edge-.36,8,mid,16,2.7,dark,'',true).rotation.y=Math.PI/2
+ key(edge-.33,8,mid,15.7,2.42,silver,'',true).rotation.y=Math.PI/2
+ mesh(new T.CircleGeometry(.45,24),dark,edge+.44,2,mid).rotation.y=Math.PI/2
+}else if(flat){
  key(33.45,37,2.1,11,2.3,silver,'power',true).rotation.y=Math.PI/2
  key(-33.45,36,2.1,10,2.3,silver,'up',true)
  key(-33.45,23,2.1,10,2.3,silver,'down',true)
@@ -294,7 +370,7 @@ function resize(){
  renderer.setPixelRatio(Math.min(devicePixelRatio,2.5));renderer.setSize(w,h)
  camera.aspect=w/h
  let available=Math.min(h-(w<620?153:135),h*.792,w*1.55)
- camera.zoom=zoom*available/h*2*305*Math.tan(13*Math.PI/180)/(six?139:five?125:116)
+ camera.zoom=zoom*available/h*2*305*Math.tan(13*Math.PI/180)/(recent?height+1:flat?139:five?125:116)
  camera.setViewOffset(w,h,-panX,(w<620?7:22)-panY,w,h)
  camera.updateProjectionMatrix()
  $('shadow').style.top=(h/2+available*.535-(w<620?7:22))+'px'
@@ -314,9 +390,9 @@ function hit(e){
  let h=ray.intersectObjects(phone.children)[0]
  if(!h)return {}
  let {x,y,z}=phone.worldToLocal(h.point)
- if(h.object===screen)return {id:'screen',x:h.uv.x*320,y:(1-h.uv.y)*screenHeight}
- if(z>5&&Math.hypot(x,y+(six?60.1:five?53.2:45.7))<7.7)return {id:'home'}
- if(six)return {id:h.object.name}
+ if(h.object===screen)return {id:'screen',x:h.uv.x*320,y:(1-h.uv.y)*fullHeight-topInset}
+ if(!notch&&z>5&&Math.hypot(x,y+(flat?60.1:five?53.2:45.7))<7.7)return {id:'home'}
+ if(flat)return {id:h.object.name}
  if(h.object.name==='volume'||x<-29&&Math.abs(y-26)<11)return {id:y>26?'up':'down'}
  if(x<-29&&Math.abs(y-44)<4)return {id:'mute'}
  if(y>(five?60:55.7)&&Math.abs(x-16)<6)return {id:'power'}
@@ -370,14 +446,14 @@ document.addEventListener('keydown',e=>{
 })
 function tick(){
  if(target){phone.quaternion.slerp(target,.19);if(phone.quaternion.angleTo(target)<.001){phone.quaternion.copy(target);target=null}dirty=true}
- if(ios5&&drag?.id==='home'&&!drag.pan&&!drag.moved&&!drag.held&&performance.now()-drag.time>=750){
+ if(ios5&&drag?.id===(notch?'power':'home')&&!drag.pan&&!drag.moved&&!drag.held&&performance.now()-drag.time>=750){
   drag.held=true;hardware('home',true)
  }
  if(drag?.id==='screen'&&!drag.pan&&!drag.moved&&drag.held===undefined&&performance.now()-drag.time>=600){
   drag.held=hold(drag.x,drag.y)
  }
  let state=draw(drag)
- if(state){screen.material.map.needsUpdate=true;muteMark.visible=state.silent;mute.position.z=(six?1:0)+(state.silent?.35:1.6);dirty=true}
+ if(state){screen.material.map.needsUpdate=true;muteMark.visible=state.silent;mute.position.z=(recent?mid-1.1:flat?1:0)+(state.silent?.35:1.6);dirty=true}
  if(dirty){
  $('front').classList.toggle('active',Math.abs(phone.quaternion.w)>.999)
  $('back').classList.toggle('active',Math.abs(phone.quaternion.y)>.999)
