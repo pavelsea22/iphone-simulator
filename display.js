@@ -6,14 +6,15 @@ export function surface(w,h,s=1){
  const c=a.getContext('2d');c.scale(s,s);c.textBaseline='middle'
  return c
 }
-export const c=six?surface(750,1334):surface(320,screenHeight,3)
+export const c=six?surface(750,1334):surface(320,screenHeight,four?2:1)
 if(six)c.scale(750/320,1334/568)
 export function grad(y,h,...colors){
  const g=c.createLinearGradient(0,y,0,y+h);colors.forEach((v,i)=>g.addColorStop(i/(colors.length-1),v));return g
 }
 export function box(x,y,w,h,f,r=0){c.fillStyle=f;c.beginPath();c.roundRect(x,y,w,h,r);c.fill()}
+export const fontFamily=four?'px "Helvetica Neue",Helvetica,Arial,sans-serif':'px Helvetica,Arial,sans-serif'
 export function txt(t,x,y,size=16,f='white',weight=600,align='center',max=315){
- c.fillStyle=f;c.textAlign=align;c.font=weight+' '+size+(six?'px "Helvetica Neue",Helvetica,Arial,sans-serif':'px Helvetica,Arial,sans-serif');c.fillText(t,x,y,max)
+ c.fillStyle=f;c.textAlign=align;c.font=weight+' '+size+fontFamily;c.fillText(t,x,y,max)
 }
 export function dot(x,y,r,f){c.fillStyle=f;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill()}
 export function line(p,f,w=1){c.strokeStyle=f;c.lineWidth=w;c.stroke(new Path2D(p))}
@@ -31,6 +32,7 @@ const colors=['25b300 b3ff2a','f00 fff','50b9ff fff','aaa 333','c89661 754426','
 const tiles=[]
 export const iconsReady=Promise.all(apps.map((name,id)=>{
  if(six||typeof Image==='undefined'||!artwork[name])return
+ if(!five&&[2,5,6,11,17].includes(id))return
  if(year===2007&&id===9)return
  if(!four&&id===8)return
  if(!ios5&&[3,10,13,18].includes(id))return

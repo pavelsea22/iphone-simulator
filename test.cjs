@@ -1,4 +1,5 @@
 const fs=require('fs'),cp=require('child_process'),assert=require('node:assert/strict')
+require('./media.js')
 let images=[],paints=0,texts=[],elements={},noop=()=>{},clock=Date.now()
 Date.now=()=>clock
 const epoch=clock;global.performance={now:()=>clock-epoch}
@@ -12,7 +13,7 @@ global.document={
 }
 const main=fs.readFileSync('main.js','utf8').replace(/const renderer=.*/, 'const renderer={setSize:noop,setPixelRatio:noop,render(){scene.updateMatrixWorld();camera.updateMatrixWorld()}}')
 const bin=fs.existsSync('node_modules/.bin/esbuild')?'node_modules/.bin/esbuild':'node_modules/@esbuild/darwin-arm64/bin/esbuild'
-const script=cp.execFileSync(bin,['--bundle','--platform=node','--external:three','--format=cjs'],{input:"import {dnd} from './os';import {reply} from './replies';import {icon,apps} from './display';"+main+'\nglobalThis.simulator={dnd,typing,icon,apps,reply,hit,draw,action,hardware,swipe,camera,phone,tick}'}).toString()
+const script=cp.execFileSync(bin,['--bundle','--platform=node','--external:three','--format=cjs'],{maxBuffer:5000000,input:"import {dnd} from './os';import {reply} from './replies';import {icon,apps} from './display';"+main+'\nglobalThis.simulator={unlockAudio,dnd,typing,icon,apps,reply,hit,draw,action,hardware,swipe,camera,phone,tick}'}).toString()
 new Function('require','noop',script)(require,noop)
 let sim=global.simulator;const T=require('three')
 // Background and gloss alone produce two fills, even for a blank tile.
@@ -27,16 +28,19 @@ function check(x,y,z,id){
  assert.equal(h.id,id,JSON.stringify({x,y,z,h}))
 }
 check(0,0,5.59,'screen');check(0,-45.7,5.56,'home')
-sim.phone.rotation.y=1.2;sim.tick()
+sim.phone.rotation.y=1.2;clock+=1100;sim.tick()
 check(-31,33,1,'up');check(-31,21,1,'down');check(-31,44,1,'mute');check(0,0,5.59,'screen')
-sim.phone.rotation.set(1.15,0,0);sim.tick();check(16,58,1,'power')
+sim.phone.rotation.set(1.15,0,0);clock+=1100;sim.tick();check(16,58,1,'power')
 function draw(){texts=[];clock+=1100;sim.draw()}
 function tap(x,y){sim.action(x,y);draw()}
 function home(){sim.hardware('home');draw();assert(texts.includes('iPod')||texts.includes('Music'))}
 function launch(i){tap(39+i%4*80,i<12?58+Math.floor(i/4)*84:425);assert(!texts.includes('Calculator')||i===9)}
 for(let i=0;i<16;i++){launch(i);home()}
 launch(9);tap(39,300);tap(260,350);tap(117,300);tap(260,433);assert(texts.includes('9'));home()
-launch(0);tap(40,92);const input=elements.entry;tap(177,397-53);tap(240,294);assert.equal(input.value,'Hi');input.value='Coffee tomorrow at 2?';input.oninput();tap(277,460);home()
+assert.doesNotMatch(fs.readFileSync('shell.html','utf8'),/<(?:textarea|input)\b|contenteditable/i)
+launch(10);tap(277,41);has('return');tap(177,344);pressKey('i');pressKey('Enter');pressKey('A');draw();has('Hi');has('A|');tap(277,41);home()
+launch(14);tap(125,85);has('space');tap(48,344);typeText('eattle');tap(270,450);has('Seattle');home()
+launch(0);tap(40,92);tap(177,397-53);tap(240,294);has('Hi|');pressKey('Backspace');pressKey('Backspace');typeText('Coffee tomorrow at 2?');tap(277,460);home()
 clock+=30000;draw();let state=JSON.parse(localStorage.iphone07)
 assert.equal(state.unread[0],1);assert.match(state.threads[0].at(-1).body,/Coffee tomorrow at 2/)
 sim.hardware('power');draw();assert.equal(texts.length,0);sim.hardware('home');draw();assert(texts.includes('slide to unlock'));sim.swipe({x:40,y:430},{x:257,y:435},true);draw();assert(texts.includes('iPod'))
@@ -45,6 +49,14 @@ function boot(model){
  texts=[]
  new Function('require','noop',script)(require,noop)
  sim=global.simulator
+ const panel=sim.phone.children.find(o=>o.position.z===5.59).material
+ const {width,height}=panel.map.image
+ const retina=['iPhone 4','iPhone 4S','iPhone 5'].includes(model)
+ assert.deepEqual([width,height],model==='iPhone 6'?[750,1334]:retina?[640,model==='iPhone 5'?1136:960]:[320,480])
+ const shader={...T.ShaderLib.basic}
+ panel.onBeforeCompile(shader)
+ assert(shader.vertexShader.includes('eyeRay=-mvPosition.xyz'))
+ assert(shader.fragmentShader.includes('float glare'))
  draw()
  check(0,0,5.59,'screen');check(0,model==='iPhone 6'?-60.1:model==='iPhone 5'?-53.2:-45.7,5.56,'home')
 }
@@ -63,6 +75,10 @@ global.Image=class{
  set src(url){
   const data=url.split(',')[1]
   this.name=Object.keys(artwork).find(k=>artwork[k]===data)
+  if(url.startsWith('data:image/webp')){
+   assert.equal(Buffer.from(data,'base64').toString('ascii',8,12),'WEBP')
+   this.width=640;this.height=960;this.onload();return
+  }
   assert(this.name)
   const jpeg=Buffer.from(data,'base64')
   assert.equal(jpeg.readUInt16BE(0),0xffd8)
@@ -141,7 +157,9 @@ for(const model of ['iPhone 3G','iPhone 3GS','iPhone 4']){
  sim.hardware('down');draw();has('Ringer');draw();assert(!texts.includes('Ringer'))
 }
 function shade(){sim.swipe({x:150,y:10},{x:150,y:320},true);draw()}
-function enter(value){input.value=value;input.oninput();sim.typing({key:'Enter',preventDefault:noop});draw()}
+function pressKey(key){assert(sim.typing({key,preventDefault:noop}),key)}
+function typeText(value){for(const key of value)pressKey(key)}
+function enter(value){typeText(value);pressKey('Enter');draw()}
 boot('iPhone 4');shade();assert(!texts.includes('Notification Center'))
 boot('iPhone 4S')
 checkTile(15,'Music');checkTile(26,'Reminders');checkTile(27,'Game Center')
@@ -157,7 +175,7 @@ home();clock+=6000;draw();has('Reminder: buy milk')
 shade();has('Notification Center');has('buy milk');tap(100,202);has('My List');has('buy milk')
 tap(30,146);home();boot('iPhone 4S');shade();has('No New Notifications')
 sim.swipe({x:150,y:460},{x:150,y:63},true);draw();assert(!texts.includes('Notification Center'))
-sim.hardware('home',true);enter('Text Maya hello');has('Maya');assert.equal(input.value,'hello')
+sim.hardware('home',true);enter('Text Maya hello');has('Maya');has('hello|')
 sim.action(278,460);home();clock+=6000;draw();shade();has('Maya • Messages');tap(290,204);has('No New Notifications')
 home();tap(280,222);has('Game Center');tap(160,190);has('Score  0');tap(160,286);has('Score  1')
 clock+=16000;draw();has('Last score  1     Best  1');tap(230,442);has('★  First star  •  1')
@@ -170,13 +188,14 @@ tap(110,141);has('Edit Reminder');tap(157,403);assert(!texts.includes('buy milk'
 home();sim.hardware('home',true);draw()
 let mic
 global.SpeechRecognition=class{start(){mic=this}abort(){this.aborted=true}}
-tap(160,396);has('Listening…')
+tap(280,233);has('Listening…')
 mic.onresult({results:[[{transcript:'Remind me to walk the dog tomorrow at 9 am'}]]});draw()
 const saved=JSON.parse(localStorage.iphone11).reminders[0]
 assert.equal(saved.title,'walk the dog');assert.equal(new Date(saved.due).getHours(),9)
 tap(160,396);home();assert(mic.aborted);delete global.SpeechRecognition
 boot('iPhone 4S');tap(280,310);assert(!texts.includes('Do Not Disturb'))
 boot('iPhone 5')
+checkTile(6,'Maps');checkTile(30,'Passbook');checkTile(11,'Settings')
 for(const label of ['Messages','Maps','Weather','Passbook','Utilities','Stocks','Music'])has(label)
 assert(!texts.includes('YouTube'))
 check(0,43,5.59,'screen');check(0,-43,5.59,'screen')
@@ -205,7 +224,7 @@ const atHour=h=>new Date(2026,0,2,h).getTime()
 assert(!sim.dnd(atHour(22)));assert(sim.dnd(atHour(23)));assert(sim.dnd(atHour(6)));assert(!sim.dnd(atHour(7)))
 tap(257,92);home();tap(280,310);tap(253,329);has('ON');home()
 sim.hardware('home',true);enter('Remind me to get lunch in 10 seconds');home()
-tap(39,58);tap(40,94);input.value='Hello there friend';input.oninput();tap(275,550)
+tap(39,58);tap(40,94);typeText('Hello there friend');tap(275,550)
 sim.hardware('power');clock+=30000;draw();assert.equal(texts.length,0)
 sim.hardware('home');draw();has('slide to unlock');assert(!texts.some(t=>t.includes('get lunch')||t.includes('Alex')))
 sim.swipe({x:40,y:518},{x:250,y:518},true);draw()
@@ -246,6 +265,28 @@ tap(47,51);tap(40,94);has('iMessage');home()
 sim.hardware('power');draw();sim.hardware('home');draw();has('›  slide to unlock')
 sim.swipe({x:49,y:302},{x:271,y:302},true);draw();has('Health')
 tap(197,278);tap(255,150);tap(255,150);draw();home();has('Torch')
+home()
+// Both grids are visible during a swipe, but only one dock.
+const start={x:260,y:200}
+sim.swipe(start,{x:105,y:200},false);texts=[];sim.draw(start)
+has('FaceTime');has('Health');assert.equal(texts.filter(t=>t==='Music').length,1)
+sim.swipe(start,{x:75,y:200},true);clock+=70;texts=[];sim.draw();has('Health');has('FaceTime')
+draw();has('FaceTime');assert(!texts.includes('Health'));home()
+let plays=0,stops=0
+global.AudioContext=class {
+ decodeAudioData(bytes){
+  assert(bytes.byteLength>500)
+  return {then(cb){cb(bytes);return {catch:noop}}}
+ }
+ createBufferSource(){return {connect:x=>x,start(){plays++},stop(){stops++}}}
+ createGain(){return {gain:{},connect:noop}}
+}
+sim.unlockAudio()
+tap(196,350);tap(110,298);has('Opening');has('Note')
+tap(100,143);assert.equal(plays,1)
+sim.hardware('mute');draw();assert.equal(stops,1)
+tap(100,143);has('Sound is off');assert.equal(plays,1)
+delete global.AudioContext
 let thread=[]
 function say(body){
  thread.push({mine:true,body})

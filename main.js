@@ -44,7 +44,7 @@ function loft(profiles,mat){
 }
 const back=six?-1.34:five?-2.04:four?-3.75:curved?-6.7:-5.8
 const plastic=new T.MeshStandardMaterial({color:0x191a20,roughness:.17})
-if(four){
+{
  // The glass and steel reflect the same fixed studio lights.
  const studio=surface(1024,512)
  const sky=studio.createLinearGradient(0,0,0,512)
@@ -52,13 +52,20 @@ if(four){
  studio.fillStyle=sky;studio.fillRect(0,0,1024,512)
  studio.translate(512,256);studio.rotate(-.24)
  for(const [x,w,color] of [[-335,112,'#ffffff'],[-195,42,'#242932'],[-65,30,'#fff'],[90,90,'#30343b'],[200,120,'#fff'],[345,16,'#fafafa']]){
-  studio.fillStyle=color;studio.fillRect(x,-172,w,344)
+  const panel=studio.createLinearGradient(x,0,x+w,0)
+  for(const [position,alpha] of [[0,'00'],[.18,'cc'],[.5,'ff'],[.82,'cc'],[1,'00']])panel.addColorStop(position,color+alpha)
+  studio.fillStyle=panel;studio.fillRect(x,-172,w,344)
  }
  const environment=new T.CanvasTexture(studio.canvas)
  environment.mapping=T.EquirectangularReflectionMapping
  environment.colorSpace=T.SRGBColorSpace
  const steel=new T.MeshStandardMaterial({name:'Stainless steel',color:0xced1d4,metalness:.97,roughness:.24,envMap:environment,envMapIntensity:1.3})
- if(six){
+ Object.assign(silver,{envMap:environment,metalness:.78,roughness:four?.27:.45,envMapIntensity:1.08})
+ if(five)silver.color.setHex(0x666b76)
+ if(six)silver.color.setHex(0xa1a0a3)
+ if(!four){
+  plastic.envMap=environment;plastic.envMapIntensity=.68
+ }else if(six){
   const aluminum=steel.clone()
   Object.assign(aluminum,{name:'Space gray aluminum',roughness:.46,metalness:.69})
   aluminum.color.setHex(0x99989a)
@@ -71,7 +78,7 @@ if(four){
   loft(profile.slice(0,15),aluminum)
   loft(profile.slice(14),new T.MeshStandardMaterial({color:0x08090b,roughness:.16,envMap:environment}))
   cap(60.1,131.2,7,back,aluminum,true)
-  const band=solid(0x636468)
+  const band=new T.MeshStandardMaterial({color:0x69696d,roughness:.72})
   for(const sign of [-1,1]){
    mesh(new T.BoxGeometry(60.1,1.45,.05),band,0,sign*54,back)
    for(const side of [-1,1]){
@@ -82,7 +89,7 @@ if(four){
      if(i)indices.push(k-2,k-1,k,k,k-1,k+1)
     })
     const g=new T.BufferGeometry()
-    g.setAttribute('position',new T.Float32BufferAttribute(vertices,3));g.setIndex(indices)
+    g.setAttribute('position',new T.Float32BufferAttribute(vertices,3));g.setIndex(indices);g.computeVertexNormals()
     band.side=T.DoubleSide;mesh(g,band)
    }
   }
@@ -123,7 +130,8 @@ if(four){
  })
  cap(57,111,8.5,back,glass,true)
  }
-}else{
+}
+if(!four){
 if(curved)loft([[49,103,6,back],[54,108,8,-6.2],[59,113,10,-4.8],[61,115,10.5,-2],[61,115,10.5,3.3]],plastic)
 else loft([[49,103,6,-5.8],[52,106,7,-5.6],[55,109,8,-5],[58,112,9,-3.7],[60,114,10,-2],[61,115,10.5,0],[61,115,10.5,3.3]],silver)
 silver.onBeforeCompile=s=>{s.vertexShader='varying float height;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nheight=position.y;');s.fragmentShader='varying float height;\n'+s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\nif(height < -35.)diffuseColor.rgb=vec3(.009,.010,.014);')}
@@ -193,6 +201,20 @@ if(four){
 cap(57,faceH/10,8.5,5.56,material(face))
 }
 const screen=mesh(new T.PlaneGeometry(six?58.5:50,six?104.05:screenHeight*50/320),material(c),0,0,5.59)
+// Shade the display in linear light using the actual angle to the cover glass.
+screen.material.onBeforeCompile=shader=>{
+ const varyings='varying vec3 eyeRay, glassNormal;\n'
+ shader.vertexShader=varyings+shader.vertexShader.replace('#include <project_vertex>',`#include <project_vertex>
+  eyeRay=-mvPosition.xyz;
+  glassNormal=normalMatrix*vec3(0.,0.,1.);`)
+ shader.fragmentShader=varyings+shader.fragmentShader.replace('#include <opaque_fragment>',`
+  vec3 eye=normalize(eyeRay), N=normalize(glassNormal);
+  float angle=1.-clamp(dot(eye,N),0.,1.);
+  float glare=smoothstep(0.14,0.97,dot(reflect(-eye,N),normalize(vec3(-.83,.48,.16))));
+  outgoingLight *= 1.-${four?'0.35':'0.84'}*angle;
+  outgoingLight += vec3(.86,.92,1.)*(${four?'0.012':'0.068'}*angle+.028*glare+.06*pow(angle,4.));
+  #include <opaque_fragment>`)
+}
 function circle(x,y,z,r,m,axis='z'){
  let o=mesh(new T.CircleGeometry(r,56),m,x,y,z)
  if(axis==='z')o.rotation.y=Math.PI
@@ -226,7 +248,7 @@ if(six){
  sim.rotation.y=Math.PI/2;sim.scale.z=.52
  mesh(new T.CircleGeometry(.45,24),dark,33.7,3,2.1).rotation.y=Math.PI/2
 }else{
-key(16,five?61.72:57.37,five?1.8:1,10,2.9,chrome,'power')
+key(16,five?61.72:57.37,five?1.8:1,10,2.9,four?silver:chrome,'power')
 if(four){
  for(let y of [21,32]){
   key(-29.3,y,1,5,5,silver,'volume',true)
@@ -334,7 +356,7 @@ view.onpointerup=e=>{
  drag=null
 }
 function cancelDrag(){
- if(drag?.lastY!==undefined)swipe(drag,{y:drag.y},true)
+ if(drag?.id==='screen'&&drag.moved&&!drag.pan)swipe(drag,{x:drag.x,y:drag.oy??drag.y},true)
  drag=null
 }
 view.onpointercancel=e=>{pointers.delete(e.pointerId);cancelDrag()}
