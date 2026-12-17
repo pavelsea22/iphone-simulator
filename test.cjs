@@ -7,8 +7,13 @@ global.localStorage={}
 global.Path2D=class{}
 global.requestAnimationFrame=noop
 global.innerHeight=900;global.innerWidth=1200;global.devicePixelRatio=2;global.addEventListener=noop
+// Invalid hex stops throw in browsers before the first frame can render.
+function addColorStop(position,color){
+ assert(position>=0&&position<=1)
+ if(color.startsWith('#'))assert.match(color,/^#(?:[a-f0-9]{3,4}|[a-f0-9]{6}|[a-f0-9]{8})$/i)
+}
 global.document={
- createElement:()=>({getContext(){return new Proxy({canvas:this,drawImage:img=>{if(img?.name)images.push(img.name)},fill:()=>paints++,stroke:()=>paints++,measureText:s=>({width:s.length*8}),fillText:t=>texts.push(String(t)),createLinearGradient:()=>({addColorStop:noop})},{get:(o,k)=>o[k]??noop})}}),
+ createElement:()=>({getContext(){return new Proxy({canvas:this,drawImage:img=>{if(img?.name)images.push(img.name)},fill:()=>paints++,stroke:()=>paints++,measureText:s=>({width:s.length*8}),fillText:t=>texts.push(String(t)),createLinearGradient:()=>({addColorStop})},{get:(o,k)=>o[k]??noop})}}),
  getElementById:id=>elements[id]??={focus:noop,blur:noop,setPointerCapture:noop,style:{},classList:{toggle:noop}},addEventListener:noop
 }
 const main=fs.readFileSync('main.js','utf8').replace(/const renderer=.*/, 'const renderer={setSize:noop,setPixelRatio:noop,render(){scene.updateMatrixWorld();camera.updateMatrixWorld()}}')

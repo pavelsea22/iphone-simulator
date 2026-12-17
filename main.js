@@ -51,7 +51,7 @@ const plastic=new T.MeshStandardMaterial({color:0x191a20,roughness:.17})
  for(const [stop,color] of [[0,'#ffffff'],[.38,'#b5bfcb'],[.47,'#454951'],[.52,'#717780'],[.65,'#ecebea'],[1,'#95999d']])sky.addColorStop(stop,color)
  studio.fillStyle=sky;studio.fillRect(0,0,1024,512)
  studio.translate(512,256);studio.rotate(-.24)
- for(const [x,w,color] of [[-335,112,'#ffffff'],[-195,42,'#242932'],[-65,30,'#fff'],[90,90,'#30343b'],[200,120,'#fff'],[345,16,'#fafafa']]){
+ for(const [x,w,color] of [[-335,112,'#ffffff'],[-195,42,'#242932'],[-65,30,'#ffffff'],[90,90,'#30343b'],[200,120,'#ffffff'],[345,16,'#fafafa']]){
   const panel=studio.createLinearGradient(x,0,x+w,0)
   for(const [position,alpha] of [[0,'00'],[.18,'cc'],[.5,'ff'],[.82,'cc'],[1,'00']])panel.addColorStop(position,color+alpha)
   studio.fillStyle=panel;studio.fillRect(x,-172,w,344)
