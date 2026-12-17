@@ -35,7 +35,7 @@ function toggleQuiet(){
  }
  save()
 }
-function save(){try{localStorage[storageKey]=JSON.stringify({quiet,threads,unread,notes,pending,installed,reminders,dismissed,best,rounds,lastScore:deadline?data.lastScore:score})}catch{}}
+function save(){try{localStorage[storageKey]=JSON.stringify({alarm,ringtone,quiet,threads,unread,notes,pending,installed,reminders,dismissed,best,rounds,lastScore:deadline?data.lastScore:score})}catch{}}
 let app=-1,page=0,chat=-1,locked=false,sleep=false,shutdown=false,powerOff=false,silent=false,vol=10,muted=false,ac,refresh=true,targets=[],input='',focus=false,offset=0,limit=0,slider=0,banner='',expiry=0,alert=-1,animation=-Infinity,origin=[160,screenHeight/2],now=new Date(),last=0
 iconsReady.then(()=>{refresh=true})
 let month=new Date(),selected=month.getDate(),photo=-1,photos=[0,1,2,3,4,5],playing=false,track=0,beat=0,stopwatch=0,started=0,call=0,brightness=1,wifi=true,city=0,stock=0,calc='0',operand=0,op='',replace=false
@@ -52,6 +52,10 @@ function paintWall(){
  c.drawImage(background,(320-w)/2,(screenHeight-h)/2,w,h)
  return true
 }
+const toneNames=[...(six?['Opening','Radar']:[]),'Alarm','Marimba','Sonar','Xylophone']
+let ringtone=data.ringtone||(six?'Opening':'Marimba')
+const alarm={minutes:420,sound:six?'Radar':'Alarm',due:0,...data.alarm}
+let ringing=null
 const samples={}
 let preview
 function stopPreview(){preview?.stop();preview=null}
@@ -61,20 +65,23 @@ export function unlockAudio(){
    ac=new AudioContext()
    for(const [id,encoded] of Object.entries(sounds)){
     const bytes=Uint8Array.from(atob(encoded),ch=>ch.charCodeAt(0))
-    ac.decodeAudioData(bytes.buffer).then(buffer=>samples[id]=buffer).catch(()=>{})
+    ac.decodeAudioData(bytes.buffer).then(buffer=>{
+     samples[id]=buffer
+     if(ringing?.id===id)playRing()
+    }).catch(()=>{})
    }
   }
   if(ac.state==='suspended')ac.resume()
  }catch{}
 }
-function sound(id,fallback){
- if(!ac||muted||silent||!vol)return
+function sound(id,fallback,isAlarm=false){
+ if(!ac||muted||(!isAlarm&&silent)||!vol)return
  if(!samples[id])return fallback()
  const source=ac.createBufferSource(),gain=ac.createGain()
  source.buffer=samples[id];gain.gain.value=vol/16
  source.connect(gain).connect(ac.destination);source.start();return source
 }
-export function toggleAudio(){stopPreview();muted=!muted;unlockAudio();tone(750);return muted}
+export function toggleAudio(){stopPreview();muted=!muted;unlockAudio();if(ringing)playRing();else tone(750);return muted}
 function tone(f,len=.07,delay=0,type='sine',media=false){
  if(!ac||muted||(!media&&silent)||!vol)return
  let o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+delay
@@ -128,7 +135,7 @@ function submit(){
  else if(app===10)changeText(input+'\n')
 }
 export function typing(e){
- if(!focus||sleep||locked||shutdown)return false
+ if(!focus||ringing||sleep||locked||shutdown)return false
  if(e.key==='Escape')blur()
  else if(e.key==='Enter')submit()
  else if(e.key==='Backspace')erase()
@@ -137,7 +144,7 @@ export function typing(e){
  e.preventDefault();refresh=true;return true
 }
 document.addEventListener('paste',e=>{
- if(!focus||sleep||locked||shutdown||!e.clipboardData)return
+ if(!focus||ringing||sleep||locked||shutdown||!e.clipboardData)return
  e.preventDefault();changeText(input+e.clipboardData.getData('text/plain'))
 })
 const reduceMotion=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches
@@ -170,6 +177,7 @@ function open(i,p=0){
 }
 export function hardware(id,long=false){
  refresh=true
+ if(ringing&&['home','power'].includes(id)){endRing(ringing.alarm&&id==='power');return}
  if(controls&&id==='home'){controls=false;return}
  if(id==='power'){stopPreview();controls=false;animation=-Infinity;pageShift=velocity=0;settleTime=-Infinity}
  if(powerOff){if(id==='power'){powerOff=sleep=false;locked=true;tone(600)}return}
@@ -188,12 +196,12 @@ export function hardware(id,long=false){
  }
  if(id==='mute'){stopPreview();silent=!silent;volumeUntil=Date.now()+1250}
  else {vol=Math.max(0,Math.min(16,vol+(id==='up'?1:-1)));volumeUntil=Date.now()+1250}
- tone(750)
+ if(ringing)playRing();else tone(750)
 }
 function target(x,y,w,h,fn,tileId){targets.push({x,y,w,h,fn,tileId})}
 function at(x,y){return targets.findLast(b=>x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h)}
 export function hold(x,y){
- if(controls||center||app>=0||locked||shutdown||sleep||editing||!installed.length||at(x,y)?.tileId===undefined)return false
+ if(ringing||controls||center||app>=0||locked||shutdown||sleep||editing||!installed.length||at(x,y)?.tileId===undefined)return false
  editing=refresh=true
  return true
 }
@@ -204,7 +212,7 @@ export function action(x,y){
  if(focus)blur()
 }
 export function swipe(start,end,done){
- if(sleep||deleting!==null)return
+ if(ringing||sleep||deleting!==null)return
  if(six&&!locked&&!shutdown&&!center&&!editing&&(controls||start.y>=550)){
   if(done&&end.y!==undefined){
    if(end.y-start.y>32)controls=false
@@ -576,16 +584,113 @@ function dial(){
  })
  btn(4,399+extra,85,65,'Contacts',()=>page=1);btn(92,399+extra,136,65,'Call',()=>{if(input){call=Date.now();tone(440,.6)}},green,24);btn(231,399+extra,85,65,'⌫',()=>input=input.slice(0,-1),blue,25)
 }
+function previewTone(id){
+ stopPreview()
+ if(silent||muted||!vol)return notify('Sound is off')
+ preview=sound(id,()=>tone(750))
+}
+function chooseTone(isAlarm){
+ bar(isAlarm?'Sound':'Ringtone',isAlarm?'Alarm':'Sounds',()=>{stopPreview();page=isAlarm?2:4})
+ toneNames.forEach((name,i)=>{
+  const y=65+54*i,selected=name===(isAlarm?alarm.sound:ringtone)
+  box(0,y,320,53,'white')
+  txt(name,19,y+27,17,selected?'#007aff':'#141414',six?400:600,'left')
+  if(selected)txt('✓',290,y+27,20,'#007aff')
+  target(0,y,320,54,()=>{
+   if(isAlarm)alarm.sound=name
+   else ringtone=name
+   save();previewTone(name)
+  })
+ })
+}
+function scheduleAlarm(){
+ const next=new Date(Date.now())
+ next.setHours(Math.floor(alarm.minutes/60),alarm.minutes%60,0,0)
+ if(+next<=Date.now())next.setDate(next.getDate()+1)
+ alarm.due=+next
+}
+function playRing(){
+ ringing.source?.stop()
+ const source=sound(ringing.id,()=>{},ringing.alarm)
+ ringing.source=source
+ if(source){
+  source.loop=true
+  source.stop(ac.currentTime+Math.max(0,(ringing.until-Date.now())/1000))
+ }
+}
+function beginRing(isAlarm){
+ stopPreview();stopVoice();ringing?.source?.stop()
+ sleep=false;banner='';volumeUntil=0;refresh=true
+ ringing={alarm:isAlarm,id:isAlarm?alarm.sound:ringtone,until:Date.now()+(isAlarm?60000:30000)}
+ playRing()
+}
+function endRing(snooze=false){
+ ringing.source?.stop()
+ if(snooze){alarm.due=Date.now()+540000;save();notify('Snoozed for 9 minutes')}
+ ringing=null;refresh=true
+}
+function ringDialog(){
+ targets=[]
+ const y=screenHeight/2-96
+ box(0,0,320,screenHeight,'#0007')
+ box(18,y,284,192,six?'#fafafaf7':grad(y,192,'#435676','#14243f'),15)
+ const fg=six?'#151515':'white'
+ txt(ringing.alarm?'Alarm':'Incoming call',160,y+31,18,fg)
+ txt(ringing.alarm?time():names[0],160,y+79,35,fg,400)
+ if(ringing.alarm){
+  btn(30,y+125,125,50,'Stop',()=>endRing(),red)
+  btn(165,y+125,125,50,'Snooze',()=>endRing(true))
+ }else{
+  btn(30,y+125,125,50,'Decline',()=>endRing(),red)
+  btn(165,y+125,125,50,'Answer',()=>{endRing();open(12);input=names[0];call=Date.now()},green)
+ }
+}
+function alarmPanel(){
+ const m=alarm.minutes
+ box(0,65,320,164,six?'white':grad(65,164,'#a3adb9','#ebedf2','#8e99aa'))
+ const wheels=[Math.floor(m/60)%12||12,String(m%60).padStart(2,'0'),m<720?'AM':'PM']
+ wheels.forEach((label,i)=>{
+  const x=64+i*96
+  txt(label,x,147,34,'#161924',six?300:600)
+  for(const sign of [-1,1]){
+   const y=147-sign*53
+   txt(sign>0?'⌃':'⌄',x,y,24,six?'#007aff':'#344865')
+   target(x-44,y-24,88,48,()=>{
+    alarm.minutes=(alarm.minutes+sign*[60,1,720][i]+1440)%1440
+    if(alarm.due)scheduleAlarm()
+    save()
+   })
+  }
+ })
+ switchRow(230,'Alarm',!!alarm.due,()=>{
+  if(alarm.due)alarm.due=0
+  else scheduleAlarm()
+  save()
+ })
+ row(289,'Sound',alarm.sound,()=>{page=3;previewTone(alarm.sound)})
+ txt(alarm.due?'Next alarm · '+new Date(alarm.due).toLocaleString('en-US',{weekday:'short',hour:'numeric',minute:'2-digit'}):'Alarm off',160,373,15,'#33496b')
+ txt('Keep this tab active for the alarm.',160,400,13,'#46516a',400)
+}
 function clock(){
- bar(page?'Stopwatch':'World Clock',null,null,page?'Clocks':'Timer',()=>page=1-page)
+ if(page===3)return chooseTone(true)
+ bar(['World Clock','Stopwatch','Alarm'][page])
+ const bottom=screenHeight-49
+ box(0,bottom,320,49,six?'#fafafa':grad(bottom,49,'#535353','#111','#000'))
+ ;['World Clock','Alarm','Stopwatch'].forEach((name,i)=>{
+  const index=[0,2,1][i],x=320*i/3
+  if(page===index&&!six)box(x+3,bottom+3,100,43,'#ffffff26',6)
+  txt(name,x+53,bottom+25,14,page===index?(six?'#ff3b30':'white'):(six?'#777':'#aaa'))
+  target(x,bottom,106,49,()=>page=index)
+ })
+ if(page===2)return alarmPanel()
  if(page){let elapsed=stopwatch+(started?Date.now()-started:0)
  txt(new Date(elapsed).toISOString().slice(11,22),160,179,44,'black',400)
  btn(22,270,130,55,started?'Stop':'Start',()=>{if(started){stopwatch=elapsed;started=0}else started=Date.now()},started?red:green)
  btn(168,270,130,55,'Reset',()=>started=stopwatch=0);return}
  ;['America/Los_Angeles','America/New_York','Europe/London','Europe/Paris','Asia/Tokyo'].forEach((tz,j)=>{
- let y=65+j*82;box(0,y,320,81,grad(y,81,'#444','#151515'))
- txt(['Seattle','New York','London','Paris','Tokyo'][j],16,y+41,22,'white',600,'left')
- txt(now.toLocaleTimeString('en-US',{timeZone:tz,hour:'numeric',minute:'2-digit'}),301,y+41,20,'white',400,'right')
+ let h=(bottom-65)/5,y=65+j*h;box(0,y,320,h-1,grad(y,h,'#444','#151515'))
+ txt(['Seattle','New York','London','Paris','Tokyo'][j],16,y+h/2,22,'white',600,'left')
+ txt(now.toLocaleTimeString('en-US',{timeZone:tz,hour:'numeric',minute:'2-digit'}),301,y+h/2,20,'white',400,'right')
  })
 }
 const music=['Pacific Morning','Neon Lights','After the Rain']
@@ -666,18 +771,15 @@ function other(){
  for(let j=0;j<5;j++){let y=217+j*43;box(0,y,320,42,'#0003');txt(['MON','TUE','WED','THU','FRI'][j],50,y+22,16);txt(j%2?'☀️':'🌤️',148,y+22,24);txt((70+city+j)+'°    '+(56+j)+'°',248,y+22)}
  txt('‹     Sample forecast     ›',160,456,14);target(0,20,320,bodyHeight,()=>city=(city+1)%3);break
  case 11:
+ if(page===5)return chooseTone(false)
  if(page===4){
   bar('Sounds','Settings',()=>{stopPreview();page=0})
-  const play=id=>{
-   stopPreview()
-   if(silent||muted||!vol)return notify('Sound is off')
-   preview=sound(id,()=>tone(750))
-  }
   row(65,'Ringer',silent?'Silent':'On',()=>hardware('mute'))
-  row(124,'Ringtone',six?'Opening':'Marimba',()=>play(six?'Opening':'Marimba'))
-  row(183,'Text Tone',six?'Note':'Tri-tone',()=>play(six?'note':'TriTone'))
-  row(242,'Lock Sound','Preview',()=>play(six?'lock':'vLock'))
-  row(301,'Keyboard Click','Preview',()=>play(six?'Tock':'vTock'))
+  row(124,'Ringtone',ringtone,()=>{page=5;previewTone(ringtone)})
+  row(183,'Text Tone',six?'Note':'Tri-tone',()=>previewTone(six?'note':'TriTone'))
+  row(242,'Lock Sound','Preview',()=>previewTone(six?'lock':'vLock'))
+  row(301,'Keyboard Click','Preview',()=>previewTone(six?'Tock':'vTock'))
+  row(360,'Test Call','Simulate an incoming call',()=>beginRing(false))
   break
  }
  if(six&&page===3){quietSettings();break}
@@ -1172,6 +1274,11 @@ export function draw(drag){
  installed.push(download.id);save();springPage=pageCount()-1
  download=null;refresh=true;tone(880)
  }
+ if(alarm.due&&t>=alarm.due){
+  if(!powerOff&&t-alarm.due<60000)beginRing(true)
+  alarm.due=0;save()
+ }
+ if(ringing&&t>=ringing.until)endRing()
  if(playStart&&t-playStart>=memoDuration){playStart=0;refresh=true}
  if(playStart&&t-last>=50)tone(380+120*Math.sin((t-playStart)/240),.09,0,'sine',true)
  if(ios5)checkAlerts(t)
@@ -1222,6 +1329,7 @@ export function draw(drag){
  if(controls)controlCenter()
  if(volumeUntil&&!shutdown)volumeHUD()
  if(deleting!==null)deleteDialog()
+ if(ringing)ringDialog()
  if(brightness<1)box(0,0,320,screenHeight,'rgba(0,0,0,'+(1-brightness)+')')
  }
  return {silent}
