@@ -18,3 +18,31 @@ The device shells use [iPhone 7](https://support.apple.com/en-gb/111943), [iPhon
 - [iOS Ringtones](https://github.com/swiftycode256/ios-ringtones) and [iOS 7 Ringtones](https://github.com/newu/ios-7-ringtones-mp3) for Alarm, Radar, Marimba, Opening, Sonar, Xylophone and Note
 
 The simulator combines archived Apple artwork and audio with drawn approximations. Media is embedded in icons.json, wallpapers.js and media.js for offline use. This project is unaffiliated with Apple.
+
+### Additional icon credits
+
+- [iPhone in React](https://github.com/ike-gg/iphone-in-react/tree/main/public/images/icons) for Settings, App Store, Apple TV and the later News icon.
+- [iOS 11 Icons](https://github.com/nateansel/iOS-11-icons) for period icon illustrations, including the newspaper-style News icon. The TV tile uses the Apple TV wordmark on all models with TV.
+
+MIT License
+
+Copyright (c) 2017 Nathan Ansel
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+

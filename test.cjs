@@ -316,6 +316,10 @@ for(const [model,year,version] of [['iPhone 7',2016,'10.0'],['iPhone 8',2017,'11
  boot(model)
  const notch=['iPhone X','iPhone 11'].includes(model),last=model==='iPhone 11'
  assert.equal(elements.year.textContent,year)
+ checkTile(11,'flat/Settings')
+ checkTile(29,last?'flat/News13':'flat/News')
+ checkTile(18,model==='iPhone 7'?null:'flat/App Store')
+ checkTile(28,model==='iPhone 7'?null:'flat/TV')
  // Antenna seams must stay flush at every depth, even at grazing angles.
  const [length,thickness]=({'iPhone 7':[138.3,7.1],'iPhone 8':[138.4,7.3],'iPhone X':[143.6,7.7],'iPhone 11':[150.9,8.3]})[model]
  for(const side of [-1,1])for(const sign of [-1,1])for(const fraction of [-.29,.03,.29]){

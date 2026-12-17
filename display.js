@@ -37,20 +37,33 @@ const colors=['25b300 b3ff2a','f00 fff','50b9ff fff','aaa 333','c89661 754426','
 // Use the canvas variants below for designs that changed between releases.
 const tiles=[]
 export const iconsReady=Promise.all(apps.map((name,id)=>{
- if(flat||typeof Image==='undefined'||!artwork[name])return
- if(!five&&[2,5,6,11,17].includes(id))return
- if(year===2007&&id===9)return
- if(!four&&id===8)return
- if(!ios5&&[3,10,13,18].includes(id))return
+ if(typeof Image==='undefined')return
+ let key=name
+ if(flat){
+  // Keep the circled tools on iOS 8/10, and the later News mark on iOS 13.
+  if(!recent&&id!==11||seven&&id===18)return
+  if(eleven&&[5,26].includes(id))return
+  key='flat/'+(eleven&&id===29?'News13':name)
+ }else{
+  if(year===2007&&id===9)return
+  if(!four&&id===8)return
+  if(!five&&[2,5,6,11,17].includes(id))return
+  if(!ios5&&[3,10,13,18].includes(id))return
+ }
+ if(!artwork[key])return
  return new Promise(resolve=>{
   const img=new Image()
   img.onload=()=>{tiles[id]=img;resolve()}
   img.onerror=()=>resolve()
-  img.src='data:image/jpeg;base64,'+artwork[name]
+  img.src='data:image/'+(flat?'webp':'jpeg')+';base64,'+artwork[key]
  })
 }))
 export function icon(i,x,y,d){
- if(flat)return flatIcon(i,x,y,d)
+ if(flat){
+  if(!tiles[i])return flatIcon(i,x,y,d)
+  c.save();c.beginPath();c.roundRect(x,y,57,57,13);c.clip()
+  c.drawImage(tiles[i],x,y,57,57);c.restore();return
+ }
  c.save();c.translate(x,y)
  if(tiles[i]){
   c.beginPath();c.roundRect(0,0,57,57,11);c.clip()

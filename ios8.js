@@ -119,7 +119,10 @@ export function flatIcon(id,x,y,date){
   for(let [a,b,r,f] of [[20,20,17,'#177aff'],[40,32,15,'#ed3898'],[20,41,12,'#56d742'],[40,10,7,'#ffb300']])dot(a,b,r,grad(b-r,r*2,f+'dd',f+'77'))
   break
  case 28:
-  if(recent&&!seven){txt('tv',32,30,26,white,600);dot(11,29,5,white);break}
+  if(recent&&!seven){
+   path('M17 22C9 17 3 27 10 37Q13 42 17 39Q22 42 25 35Q18 31 25 24Q22 20 17 22M17 20Q17 15 23 14Q22 20 17 20',white)
+   txt('tv',38,30,25,white,600);break
+  }
   box(0,0,57,19,black);for(let j=-10;j<60;j+=15)path('M'+j+' 0h8l7 9h-8zM'+(j+7)+' 10h8l-7 9h-8z',white);break
  case 29:
   if(recent){
