@@ -316,6 +316,13 @@ for(const [model,year,version] of [['iPhone 7',2016,'10.0'],['iPhone 8',2017,'11
  boot(model)
  const notch=['iPhone X','iPhone 11'].includes(model),last=model==='iPhone 11'
  assert.equal(elements.year.textContent,year)
+ // Antenna seams must stay flush at every depth, even at grazing angles.
+ const [length,thickness]=({'iPhone 7':[138.3,7.1],'iPhone 8':[138.4,7.3],'iPhone X':[143.6,7.7],'iPhone 11':[150.9,8.3]})[model]
+ for(const side of [-1,1])for(const sign of [-1,1])for(const fraction of [-.29,.03,.29]){
+  const sample=dy=>new T.Raycaster(new T.Vector3(side*100,sign*(length/2-15)+dy,5.56-thickness*(.5+fraction)),new T.Vector3(-side,0,0)).intersectObjects(sim.phone.children)[0]
+  const seam=sample(0),rail=sample(1)
+  assert(Math.abs(seam.distance-rail.distance)<.001,model+' antenna projects beyond side rail')
+ }
  const goHome=()=>{
   if(notch)sim.swipe({x:157,y:659},{x:158,y:464},true)
   else sim.hardware('home')

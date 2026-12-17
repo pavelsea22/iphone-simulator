@@ -79,11 +79,23 @@ const plastic=new T.MeshStandardMaterial({color:0x191a20,roughness:.17})
    profile.push([width-2*inset,height-2*inset,(notch?12:10.5)-inset,mid+depth/2*Math.sin(a)])
   }
   loft(profile.slice(0,7),seven?frame:glass)
-  loft(profile.slice(6,19),frame)
+  // Shade the insulating bands directly on the rounded rail. A flat
+  // strip tangent to the rail would stick out at both glass edges.
+  const rail=frame.clone()
+  rail.onBeforeCompile=shader=>{
+   const varying='varying float railY;\n'
+   shader.vertexShader=varying+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+    railY=position.y;`)
+   shader.fragmentShader=varying+shader.fragmentShader.replace('#include <opaque_fragment>',`
+    float seamDistance=abs(abs(railY)-${(end-15).toFixed(3)});
+    float aa=max(0.001,0.5*fwidth(railY));
+    float metal=smoothstep(0.5-aa,0.5+aa,seamDistance);
+    outgoingLight=mix(vec3(0.012,0.013,0.016)+0.045*outgoingLight,outgoingLight,metal);
+    #include <opaque_fragment>`)
+  }
+  loft(profile.slice(6,19),rail)
   loft(profile.slice(18),new T.MeshStandardMaterial({color:0x050508,roughness:.2,envMap:environment}))
   cap(...profile[0],seven?frame:glass,true)
-  for(const x of [-edge,edge])for(const y of [end-15,15-end])
-   mesh(new T.BoxGeometry(.06,1,depth*.66),dark,x,y,mid)
   silver.copy(frame)
  }else if(flat){
   const aluminum=steel.clone()
