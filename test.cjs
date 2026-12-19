@@ -5,6 +5,10 @@ let images=[],paints=0,texts=[],elements={},noop=()=>{},clock=Date.now()
 Date.now=()=>clock
 const epoch=clock;global.performance={now:()=>clock-epoch}
 global.localStorage={}
+const sampleWeather={current:{temperature_2m:47.2,is_day:0,weather_code:0,time:'2026-12-19T22:00'},
+ daily:{time:[19,20,21,22,23].map(d=>'2026-12-'+d),weather_code:[0,3,61,71,95],
+ temperature_2m_max:[50,49,45,33,37],temperature_2m_min:[36,33,32,27,31]}}
+global.fetch=async()=>({ok:true,json:async()=>sampleWeather})
 global.Path2D=class{}
 global.requestAnimationFrame=noop
 global.innerHeight=900;global.innerWidth=1200;global.devicePixelRatio=2;global.addEventListener=noop
@@ -19,7 +23,7 @@ global.document={
 }
 const main=fs.readFileSync('main.js','utf8').replace(/const renderer=.*/, 'const renderer={setSize:noop,setPixelRatio:noop,render(){scene.updateMatrixWorld();camera.updateMatrixWorld()}}')
 const bin=fs.existsSync('node_modules/.bin/esbuild')?'node_modules/.bin/esbuild':'node_modules/@esbuild/darwin-arm64/bin/esbuild'
-const script=cp.execFileSync(bin,['--bundle','--platform=node','--external:three','--format=cjs'],{maxBuffer:5000000,input:"import {widgets} from './models';import {dnd} from './os';import {reply} from './replies';import {icon,apps} from './display';"+main+'\nglobalThis.simulator={models,panel,notch,widgets,gen,unlockAudio,dnd,typing,icon,apps,reply,hit,draw,action,hardware,swipe,camera,phone,tick}'}).toString()
+const script=cp.execFileSync(bin,['--bundle','--platform=node','--external:three','--format=cjs'],{maxBuffer:5000000,input:"import {weather} from './weather';import {palette} from './finishes';import {widgets} from './models';import {dnd} from './os';import {reply} from './replies';import {icon,apps} from './display';"+main+'\nglobalThis.simulator={weather,palette,models,panel,notch,widgets,gen,unlockAudio,dnd,typing,icon,apps,reply,hit,draw,action,hardware,swipe,camera,phone,tick}'}).toString()
 new Function('require','noop',script)(require,noop)
 let sim=global.simulator;const T=require('three')
 // Background and gloss alone produce two fills, even for a blank tile.
@@ -102,8 +106,8 @@ checkTile(0,null);checkTile(9,null);checkTile(15,null);checkTile(12,'Phone')
 assert(!texts.includes('App Store'))
 for(const model of ['iPhone 3G','iPhone 3GS','iPhone 4']){
  boot(model)
- checkTile(15,null);checkTile(9,'Calculator')
- checkTile(0,model==='iPhone 3G'?null:'Messages')
+ checkTile(15,null);checkTile(9,model==='iPhone 3GS'?null:'Calculator')
+ checkTile(0,model==='iPhone 4'?'Messages':null)
  // Sample outside the transparent rear lettering layer.
  const rearRay=new T.Raycaster(new T.Vector3(26,0,-100),new T.Vector3(0,0,1))
  const rear=rearRay.intersectObjects(sim.phone.children)[0].object.material
@@ -131,6 +135,10 @@ for(const model of ['iPhone 3G','iPhone 3GS','iPhone 4']){
  has('Utilities');tap(39,310);has('Calculator');has('Contacts');has('Compass');has('Voice Memos')
  tap(39,120);tap(40,95);has('FaceTime');tap(40,208);has('Simulated FaceTime');home()
  }else{
+ for(const id of [...Array(21).keys()])checkTile(id,null)
+ sim.swipe({x:36,y:240},{x:246,y:240},true);draw();has('Search iPhone')
+ typeText('face');draw();has('No Results');home()
+ tap(143,376);typeText('voice');draw();has('Voice Memos');tap(66,84);has('Record');home()
  has('Compass');has('Voice Memos');tap(279,310);tap(260,430);has('45°  NE');home()
  tap(39,220);tap(74,390);has('Stop');tap(74,390);has('Record');home()
  next();has('Contacts');home()
@@ -387,5 +395,36 @@ assert.match(say('When?'),/tomorrow at 4 pm/)
 assert.match(say('Do you remember my name?'),/Casey/)
 say('Cancel it')
 assert.doesNotMatch(say('Remind me'),/coffee|Maple Park/i)
-console.log('All 33 models, iOS 8 Home screen, Control Center, Do Not Disturb, Passbook, Siri, Notification Center, Reminders, Game Center, hardware, original apps, Utilities, downloads, deletion, reinstall, persistence and messaging passed.')
-process.exit()
+async function verify(){
+ const counts=[1,2,2,2,2,2,3,6,4,2,6,4,4,3,6,6,4,4,6,6,5,5,3,6,4,4,5,4,4,5,4,4,2]
+ for(const [i,[model]] of sim.models.entries()){
+  boot(model)
+  const names=Object.keys(sim.palette)
+  assert.equal(names.length,counts[i],model)
+  const picker=elements.finishes
+  picker.querySelector=()=>({focus:noop})
+  const color=()=>new T.Raycaster(new T.Vector3(19,0,-100),new T.Vector3(0,0,1)).intersectObjects(sim.phone.children).find(h=>!h.object.material.transparent).object.material.color.getHex()
+  const colors=new Set()
+  for(const title of names){
+   picker.onclick({target:{title}})
+   colors.add(color())
+   assert.equal(localStorage['finish:'+model],title)
+  }
+  assert.equal(colors.size,names.length,model)
+ }
+ boot('iPhone 3GS')
+ assert(elements.finishes.innerHTML.includes('<span>White</span>'))
+ tap(280,138);has('Seattle');has('Updating…')
+ const w=sim.weather(0,noop)
+ await w.pending;draw();has('47°');has('Clear');has('Today');has('27°')
+ tap(294,50);has('San Francisco')
+ await sim.weather(1,noop).pending
+ assert.equal(sim.weather(1,noop).days[3].symbol,'🌨️')
+ global.fetch=async()=>({ok:false})
+ tap(294,50);has('New York')
+ await sim.weather(2,noop).pending;draw();has('Try Again')
+ global.fetch=async()=>({ok:true,json:async()=>sampleWeather})
+ tap(154,281);await sim.weather(2,noop).pending;draw();has('47°')
+ console.log('All 33 models, finishes, 3GS Spotlight, weather, hardware, apps, gestures, messaging and persistence passed.')
+}
+verify().then(()=>process.exit(),err=>{console.error(err);process.exit(1)})

@@ -1,3 +1,4 @@
+import {classic} from './os3icons'
 import {flatIcon} from './ios8'
 import artwork from './icons.json'
 import {widgets,panel,year,recent,seven,notch,eleven,topInset,fullHeight,flat,five,screenHeight,four,ios5,modern,utilities} from './models'
@@ -37,7 +38,7 @@ const colors=['25b300 b3ff2a','f00 fff','50b9ff fff','aaa 333','c89661 754426','
 // Use the canvas variants below for designs that changed between releases.
 const tiles=[]
 export const iconsReady=Promise.all(apps.map((name,id)=>{
- if(typeof Image==='undefined')return
+ if(year===2009||typeof Image==='undefined')return
  let key=name
  if(flat){
   // Keep the circled tools on iOS 8/10, and the later News mark on iOS 13.
@@ -71,10 +72,10 @@ export function icon(i,x,y,d){
   c.drawImage(tiles[i],0,0,57,57);c.restore();return
  }
  box(0,0,57,57,grad(0,57,...colors[i].split(' ').map(v=>'#'+v)),10);c.clip()
- switch(i){
+ if(year!==2009||!classic(i))switch(i){
  case 0:c.shadowBlur=4;c.shadowColor='#4549';box(5,9,47,34,'white',17);path('M18 39Q18 46 11 49Q22 49 28 41','white');c.shadowBlur=0;if(!modern)txt('SMS',28.5,27,16,'#5acc09',700);break
  case 1:box(0,0,57,57,'#fff');box(0,0,57,16,grad(0,16,'#fa745f','#be0000'));txt(d.toLocaleDateString('en-US',{weekday:'long'}),28.5,9,10,'white',700,'center',54);txt(d.getDate(),28.5,38,39,'#111',400);break
- case 2:c.save();c.translate(28,29);line('M0 0L6 40','#568122',6)
+ case 2:c.save();if(year===2009){path('M31 57Q39 45 56 39Q49 57 31 57','#49712a');c.translate(3,4);c.scale(.82,.82)}c.translate(28,29);line('M0 0L6 40','#568122',6)
  for(let j=0;j<33;j++){c.rotate(2.4);c.fillStyle=grad(-29,20,'#fff785',j%2?'#ffbd00':'#ffdb03','#a84900');c.beginPath();c.ellipse(0,-17,3.7,10+j%3,0,0,7);c.fill()}
  dot(0,0,12,'#6e390b');dot(0,0,9,'#311b12');for(let k=0;k<155;k++)dot(Math.cos(k*2.4)*Math.sqrt(k),Math.sin(k*2.4)*Math.sqrt(k),.55,k%3?'#af641a':'#ffed72');c.restore();break
  case 3:for(let [r,f] of [[27,'#222'],[25,'#bbb'],[23,'#333'],[21,'#111'],[18,'#444'],[16,'#080915'],[12,grad(15,26,'#114474','#020212','#3b4089')],[7,'#030519']])dot(28,28,r,f);dot(22,21,4,'#85bffd88');dot(33,33,2,'#cecaff');break

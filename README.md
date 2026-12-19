@@ -4,6 +4,14 @@ Keep media.js and wallpapers.js beside index.html and open index.html directly, 
 
 Alarms are simulated and require the tab to stay active. Interact with the page after loading to enable audio. The simulated silent switch allows alarms, while the page mute button silences everything.
 
+### Colors, Weather and Spotlight
+
+Choose a swatch under the model name to change the finish without closing the current app. Each model remembers its own color. Available finishes follow [Apple’s model guide](https://support.apple.com/en-us/108044). Rendered shades approximate the originals.
+
+Weather uses [Open-Meteo](https://open-meteo.com/) for current conditions and five days of forecasts in Fahrenheit. Swipe or tap the arrows to change cities. Forecasts refresh after 15 minutes while visible and require a network connection. The classic Weather icon keeps its printed 73°.
+
+On the 3GS, swipe right from the first Home screen or tap the magnifying glass for Spotlight. Search installed apps, contacts and notes. The icons are canvas recreations based on the [iPhone OS 3 Home screen](https://en.wikipedia.org/wiki/IPhone_OS_3).
+
 ### Newer devices
 
 The iPhone 7, 8 and SE use the Home button. On iPhone X and later Face ID models, tap the sleeping display to wake it, swipe up from the bottom to unlock or return Home, and hold the side button for Siri. Pull down from the upper right for Control Center or from the upper left for notifications. The H key also returns Home.

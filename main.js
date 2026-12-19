@@ -1,3 +1,4 @@
+import {colorPicker} from './finishes'
 import {models,panel,gen,mini,pro,single,actionButton,capture,model,year,recent,seven,notch,eleven,topInset,fullHeight,body as dimensions,flat,five,screenHeight,four,ios5,curved,capacity,serial} from './models'
 import * as T from 'three'
 import {surface,c} from './display'
@@ -49,8 +50,7 @@ const back=recent?5.56-depth:flat?-1.34:five?-2.04:four?-3.75:curved?-6.7:-5.8
 const squared=gen>=12
 const panelW=panel?panel[0]*25.4/(mini?476:gen===11?458:460):eleven?64.6:62.4
 const panelH=panel?panelW*panel[1]/panel[0]:eleven?139.8:135.1
-const finish=pro?[0x46534e,0x375368,0x95aec9,0x534b60,0xa49e95,0xbfa18b][gen-11]:
- single?0x202024:[0x174365,0x356581,0x98b8d7,0xb9ced6,0x5265db][gen-12]
+const painters=[]
 const plastic=new T.MeshStandardMaterial({color:0x191a20,roughness:.17})
 {
  // The glass and steel reflect the same fixed studio lights.
@@ -72,6 +72,7 @@ const plastic=new T.MeshStandardMaterial({color:0x191a20,roughness:.17})
  if(five)silver.color.setHex(0x666b76)
  if(flat)silver.color.setHex(0xa1a0a3)
  if(!four){
+  if(curved)painters.push(({color})=>plastic.color.set(color))
   plastic.envMap=environment;plastic.envMapIntensity=.68
  }else if(recent){
   const frame=steel.clone()
@@ -79,14 +80,8 @@ const plastic=new T.MeshStandardMaterial({color:0x191a20,roughness:.17})
   frame.color.setHex(seven?0x303136:eleven?0x424248:0x595960)
   frame.roughness=notch&&!eleven?.15:.38
   const glass=new T.MeshPhysicalMaterial({name:'Rear glass',color:eleven?0x09090c:0x151519,roughness:.15,envMap:environment,envMapIntensity:.68,clearcoat:.35})
-  if(finish){
-   frame.color.setHex(finish)
-   frame.name=pro?(gen>=15?'Titanium':'Polished stainless steel'):'Anodized aluminum'
-   frame.roughness=pro&&gen<15?.13:.35
-   glass.color.setHex(finish)
-   glass.roughness=pro||gen>=15?.53:.17
-   glass.clearcoat=pro||gen>=15?.09:.38
-  }
+  if(pro)frame.name=gen>=15?'Titanium':'Polished stainless steel'
+  if(pro||gen>=15){glass.roughness=.53;glass.clearcoat=.09}
   const profile=[]
   for(let i=0;i<=24;i++){
    if(squared){
@@ -120,19 +115,19 @@ const plastic=new T.MeshStandardMaterial({color:0x191a20,roughness:.17})
   cap(...profile[0],seven?frame:glass,true)
   if(squared)cap(...profile[24],solid(0x030305))
   silver.copy(frame)
+  painters.push(({name,color})=>{
+   glass.color.set(color)
+   for(const metal of [rail,frame,silver]){
+    metal.color.set(color)
+    if(name==='Black'||name==='Space Gray')metal.color.multiplyScalar(1.7)
+    metal.roughness=name==='Jet Black'?.07:pro&&gen<15||notch&&!eleven?.15:.35
+   }
+  })
  }else if(flat){
   const aluminum=steel.clone()
   Object.assign(aluminum,{name:'Space gray aluminum',roughness:.46,metalness:.69})
   aluminum.color.setHex(0x99989a)
   // Round the aluminum shell into the curved cover glass.
-  if(finish){
-   frame.color.setHex(finish)
-   frame.name=pro?(gen>=15?'Titanium':'Polished stainless steel'):'Anodized aluminum'
-   frame.roughness=pro&&gen<15?.13:.35
-   glass.color.setHex(finish)
-   glass.roughness=pro||gen>=15?.53:.17
-   glass.clearcoat=pro||gen>=15?.09:.38
-  }
   const profile=[]
   for(let j=0;j<=20;j++){
    const a=-Math.PI/2+j*Math.PI/20,r=3.45*Math.cos(a)
@@ -142,6 +137,10 @@ const plastic=new T.MeshStandardMaterial({color:0x191a20,roughness:.17})
   loft(profile.slice(14),new T.MeshStandardMaterial({color:0x08090b,roughness:.16,envMap:environment}))
   cap(60.1,131.2,7,back,aluminum,true)
   const band=new T.MeshStandardMaterial({color:0x69696d,roughness:.72})
+  painters.push(({name,color})=>{
+   aluminum.color.set(color);silver.color.set(color)
+   band.color.setHex(name==='Space Gray'?0x69696d:0xeeeae7)
+  })
   for(const sign of [-1,1]){
    mesh(new T.BoxGeometry(60.1,1.45,.05),band,0,sign*54,back)
    for(const side of [-1,1]){
@@ -168,6 +167,11 @@ const plastic=new T.MeshStandardMaterial({color:0x191a20,roughness:.17})
   // Glass ends and aluminum meet edge to edge. Overlapping rear faces
   // fight for depth precision when the phone is tilted.
   const glass=new T.MeshPhysicalMaterial({name:'Black glass',color:0x08090c,roughness:.14,envMap:environment})
+  painters.push(({light,color})=>{
+   slate.color.set(color);silver.color.set(color)
+   bevel.color.setHex(light?0xe3e3e5:0x9296a1)
+   glass.color.setHex(light?0xf2f1ef:0x08090c)
+  })
   const [width,height,radius]=[57.2,122.4,8.8],seam=47
   const edge=width/2,cornerY=height/2-radius
   const end=new T.Shape()
@@ -190,6 +194,10 @@ const plastic=new T.MeshStandardMaterial({color:0x191a20,roughness:.17})
  const glass=new T.MeshPhysicalMaterial({
   name:'Black glass',color:0x060709,metalness:0,roughness:.14,
   ior:1.5,specularIntensity:.5,envMap:environment,envMapIntensity:.65
+ })
+ painters.push(({light})=>{
+  glass.name=light?'White glass':'Black glass'
+  glass.color.setHex(light?0xf1f0ed:0x060709)
  })
  cap(57,111,8.5,back,glass,true)
  }
@@ -268,7 +276,9 @@ if(recent){
   const cx=eleven?x-5:x,cy=y-6.5
   for(let j=0;j<2;j++){
    const w=eleven?26:12.6,h=eleven?27:26
-   const island=cap(w-j,h-j,6.2-j*.5,back-.84-j*.06,j?(eleven?solid(0x29292e):dark):silver,true)
+   const top=eleven&&j?solid(0x29292e):dark
+   if(eleven&&j)painters.push(({color})=>top.color.set(color).multiplyScalar(.8))
+   const island=cap(w-j,h-j,6.2-j*.5,back-.84-j*.06,j?top:silver,true)
    island.position.set(cx,cy,island.position.z)
    if(!j)loft([[w,h,6.2,back-.84],[w,h,6.2,back]],silver).position.set(cx,cy,0)
   }
@@ -289,7 +299,9 @@ if(notch){
   mesh(new T.CircleGeometry(r,32),solid(col),-8,y,5.72-r*.04)
 }else if(flat){
  const front=surface(601,1312,2)
- front.fillStyle='#090a0c';front.fillRect(0,0,601,1312)
+ const frontMat=material(front)
+ painters.push(({light,color})=>{
+ front.fillStyle=light?'#f7f7f7':'#090a0c';front.fillRect(0,0,601,1312)
  function detail(x,y,w,h,color){
   front.beginPath();front.roundRect(x-w/2,y-h/2,w,h,h/2);front.fillStyle=color;front.fill()
  }
@@ -297,9 +309,11 @@ if(notch){
  for(let i=250;i<352;i+=3)for(let j=51;j<61;j+=3)detail(i,j,1,1,'#565656')
  detail(208,55,23,23,'#010103');detail(208,55,13,13,'#20243b');detail(300,24,11,11,'#151519')
  const ring=front.createLinearGradient(251,1210,354,1300)
- ;['#999','#292929','#555','#ddd','#222'].forEach((v,i)=>ring.addColorStop(i/4,v))
- detail(300,1257,109,109,ring);detail(300,1257,100,100,'#09090b')
- cap(60.1,131.2,7,5.56,material(front))
+ ;(light?['#fff',color,'#999','#fff',color]:['#999','#292929','#555','#ddd','#222']).forEach((v,i)=>ring.addColorStop(i/4,v))
+ detail(300,1257,109,109,ring);detail(300,1257,100,100,light?'#f7f7f7':'#09090b')
+ frontMat.map.needsUpdate=true
+ })
+ cap(60.1,131.2,7,5.56,frontMat)
  if(!recent){
  const rim=mesh(new T.CylinderGeometry(3.7,3.7,.85,64),silver,23.2,59.5,back-.39)
  rim.rotation.x=Math.PI/2
@@ -308,24 +322,30 @@ if(notch){
  circle(13.5,59.5,back-.06,2.2,silver);circle(13.5,59.5,back-.09,1.96,solid(0xffedce))
  }
 }else{
-let face=surface(570,faceH,2),gl=face.createLinearGradient(0,0,475,1110)
+const face=surface(570,faceH,2),faceMat=material(face)
+painters.push(({light})=>{
+const gl=face.createLinearGradient(0,0,475,1110)
 ;['#36383c','#15171a','#070708','#131417','#040405'].forEach((v,i)=>gl.addColorStop(i/4,v))
-face.fillStyle=gl;face.fillRect(0,0,570,faceH)
+face.fillStyle=light?'#f4f3f2':gl;face.fillRect(0,0,570,faceH)
 function pill(x,y,w,h,r,color){face.fillStyle=color;face.beginPath();face.roundRect(x-w/2,y-h/2,w,h,r);face.fill()}
 face.save();if(five)face.translate(0,7)
 pill(285,93,118,22,11,'#555');pill(285,91,116,21,11,'#030304')
 for(let i=-50;i<=50;i+=3)for(let j=-5;j<6;j+=3)pill(285+i,93+j,1.3,1.3,.6,'#484848')
 face.restore();face.save();if(five)face.translate(0,131)
 let hg=face.createLinearGradient(285,945,285,1079);hg.addColorStop(0,'#020203');hg.addColorStop(.58,'#09090a');hg.addColorStop(1,'#4a4a4d')
-pill(285,1012,136,136,68,'#000');pill(285,1012,131,131,66,hg);face.strokeStyle='#bbb';face.lineWidth=4;face.beginPath();face.roundRect(260,987,50,50,11);face.stroke()
+pill(285,1012,136,136,68,light?'#d6d5d4':'#000');pill(285,1012,131,131,66,light?'#fff':hg);face.strokeStyle='#bbb';face.lineWidth=4;face.beginPath();face.roundRect(260,987,50,50,11);face.stroke()
 face.restore()
 pill(285,faceH/2,510,five?899:760,3,'#020204')
 if(four){
  pill(five?285:188,five?49:93,25,25,13,'#030305');pill(five?285:188,five?49:93,13,13,7,'#262b40')
+}
+faceMat.map.needsUpdate=true
+})
+if(four){
  if(five)circle(17.2,lensY,back-.1,.6,dark)
  circle(14,lensY,back-.1,2.3,silver);circle(14,lensY,back-.15,1.8,solid(0xfff5db))
 }
-cap(57,faceH/10,8.5,5.56,material(face))
+cap(57,faceH/10,8.5,5.56,faceMat)
 }
 const screen=notch?cap(panelW,panelH,squared?(mini?8.4:gen>=14?10.8:9):eleven?7.1:8.1,5.59,material(c)):mesh(new T.PlaneGeometry(flat?58.5:50,flat?104.05:screenHeight*50/320),material(c),0,0,5.59)
 // Shade the display in linear light using the actual angle to the cover glass.
@@ -436,6 +456,11 @@ for(let j of [-1,1])for(let i=0;i<9;i++)for(let k=-1;k<=1;k++)circle(j*(13.5+i),
 }
 }
 let zoom=1,panX=0,panY=0,target=null,dirty=true,drag=null,pointers=new Map(),distance
+colorPicker($('finishes'),(name,color)=>{
+ const light=four&&!notch&&(name==='White'||name==='White & Silver'||['Silver','Gold','Rose Gold'].includes(name)||seven&&name==='(PRODUCT)RED')&&!model.includes(' SE')
+ for(const paint of painters)paint({light,color,name})
+ dirty=true
+})
 function resize(){
  let w=innerWidth,h=innerHeight
  renderer.setPixelRatio(Math.min(devicePixelRatio,2.5));renderer.setSize(w,h)

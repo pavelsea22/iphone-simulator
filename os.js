@@ -1,6 +1,7 @@
 const {walls,sounds}=globalThis.iphoneMedia??{walls:{},sounds:{}}
 import {wallpaper,status8} from './ios8'
 import {parseReminder} from './ios5'
+import {weather,cities} from './weather'
 import {deviceWallpaper} from './modern'
 import {panel,gen,pro,single,capture,island,widgets,model,version,capacity,serial,year,layout,utilities,four,ios5,five,recent,seven,notch,eleven,topInset,fullHeight,dock,flat,ios6,screenHeight,slots} from './models'
 import {c,box,txt,line,path,dot,grad,icon,iconsReady,apps,surface,fontFamily} from './display'
@@ -36,10 +37,10 @@ function toggleQuiet(){
  }
  save()
 }
-function save(){try{localStorage[storageKey]=JSON.stringify({alarm,ringtone,quiet,threads,unread,notes,pending,installed,reminders,dismissed,best,rounds,lastScore:deadline?data.lastScore:score})}catch{}}
+function save(){try{localStorage[storageKey]=JSON.stringify({city,alarm,ringtone,quiet,threads,unread,notes,pending,installed,reminders,dismissed,best,rounds,lastScore:deadline?data.lastScore:score})}catch{}}
 let app=-1,page=0,chat=-1,locked=false,sleep=false,shutdown=false,powerOff=false,silent=false,vol=10,muted=false,ac,refresh=true,targets=[],input='',focus=false,offset=0,limit=0,slider=0,banner='',expiry=0,alert=-1,animation=-Infinity,origin=[160,screenHeight/2],now=new Date(),last=0
 iconsReady.then(()=>{refresh=true})
-let month=new Date(),selected=month.getDate(),photo=-1,photos=[0,1,2,3,4,5],playing=false,track=0,beat=0,stopwatch=0,started=0,call=0,brightness=1,wifi=true,city=0,stock=0,calc='0',operand=0,op='',replace=false
+let month=new Date(),selected=month.getDate(),photo=-1,photos=[0,1,2,3,4,5],playing=false,track=0,beat=0,stopwatch=0,started=0,call=0,brightness=1,wifi=true,city=cities[data.city]?data.city:0,stock=0,calc='0',operand=0,op='',replace=false
 let background
 if(panel)background=deviceWallpaper()
 else if(typeof Image!=='undefined'&&globalThis.iphoneMedia){
@@ -266,6 +267,7 @@ export function swipe(start,end,done){
  }else if(!locked&&!shutdown){
  const dx=(end.x??start.prevX??start.x)-start.x
  if(app<0){
+  if(year===2009&&done&&!editing&&!springPage&&dx>45){spotlight();return}
   start.prevX=start.x+dx
   const edge=dx>0?springPage===0:springPage===pageCount()-1
   pageShift=edge?dx*.22:dx
@@ -290,7 +292,8 @@ export function swipe(start,end,done){
  }else if(done&&Math.abs(dx)>45){
   const k=-Math.sign(dx)
   if(app===2&&photo>=0)photo=(photo+k+photos.length)%photos.length
-  if(app===7)city=(city+k+3)%3
+  if(app===7)changeCity(k)
+  if(app===42&&year===2009&&dx<0)open(-1)
  }
  }
  refresh=true
@@ -388,8 +391,33 @@ function tile(i,x,y){
   }
  }else target(x-9,y-6,76,flat?74:81,()=>{origin=[x+28,y+28];open(i)},i)
 }
-const cities=['Seattle','San Francisco','New York'],temperatures=[73,67,81],conditions=['☀️','🌤️','🌧️']
+function conditionsFor(index=city,retry=false){
+ return weather(index,()=>refresh=true,retry)
+}
+function changeCity(step){
+ city=(city+step+cities.length)%cities.length
+ save()
+}
+function weatherApp(){
+ const w=conditionsFor(),h=(screenHeight-255)/5
+ box(0,20,320,bodyHeight,grad(20,bodyHeight,'#142d51','#4899e4','#112d54'))
+ txt(cities[city],160,57,27)
+ txt('‹',27,54,32);txt('›',293,54,32)
+ target(0,20,66,70,()=>changeCity(-1));target(254,20,66,70,()=>changeCity(1))
+ txt(w.symbol,85,125,65);txt(w.temp,222,125,62)
+ txt(w.label,160,181,17)
+ w.days.forEach(({day,symbol,high,low},j)=>{
+  const y=205+j*h
+  box(0,y,320,h-1,'#0003')
+  txt(day,19,y+h/2,16,'white',500,'left')
+  txt(symbol,158,y+h/2,24)
+  txt(high,228,y+h/2,18);txt(low,283,y+h/2,18,'#c0ddfc')
+ })
+ if(!w.days.length&&!w.pending)btn(100,262,120,40,'Try Again',()=>conditionsFor(city,true))
+ txt('Open-Meteo   •   °F'+(w.time?'   •   '+w.time+' local':''),160,screenHeight-23,12)
+}
 function homeWidgets(x,y){
+ const w=conditionsFor()
  const h=notch?126:114
  for(const [j,id] of [7,1].entries()){
   const left=x+22+j*150
@@ -398,9 +426,9 @@ function homeWidgets(x,y){
   if(!editing)target(left,y,126,h,()=>open(id))
  }
  txt(cities[city],x+34,y+19,14,'white',600,'left',102)
- txt(temperatures[city]+'°',x+33,y+47,35,'white',400,'left')
- txt(conditions[city],x+44,y+h-36,19)
- txt(['Sunny','Partly Cloudy','Rain'][city],x+34,y+h-15,12,'white',600,'left')
+ txt(w.temp,x+33,y+47,35,'white',400,'left')
+ txt(w.symbol,x+44,y+h-36,19)
+ txt(w.label,x+34,y+h-15,12,'white',600,'left',103)
  txt(now.toLocaleDateString('en-US',{weekday:'long'}).toUpperCase(),x+184,y+19,10,'#f33',600,'left')
  txt(now.getDate(),x+183,y+47,35,'#111',400,'left')
  txt('No events today',x+184,y+h-19,11,'#777',400,'left')
@@ -417,6 +445,7 @@ function pages(){
   items.forEach((id,j)=>tile(id,x+(flat?22:11)+j%4*(flat?75:80),(notch?36:flat?26:30)+Math.floor((j+offset)/4)*(notch?82:flat?75:84)))
  }
 }
+function spotlight(){open(42);edit()}
 function home(){
  if(flat){
   if(!paintWall())wallpaper()
@@ -456,13 +485,25 @@ function home(){
   for(let j=0;j<4;j++)icon(12+j,11+j*80,-57,now)
   c.restore()
   box(0,455+extra,320,25,grad(455+extra,25,'#30374200','#303742eb'))
+ }else if(year===2009){
+  box(0,389,320,91,grad(389,91,'#353535','#888','#aaa','#555'))
+  for(let y=390;y<465;y+=3)for(let x=y%2*2;x<320;x+=4)box(x,y,2,1,'#0009')
+  box(0,464,320,16,'#656565')
  }else{
   box(0,389,320,91,grad(389,91,'#888','#444','#171717','#666'))
   for(let j=0;j<320;j+=3)box(j,390,1,90,'#fff2')
  }
  pages()
  for(let j=0;j<4;j++)tile(12+j,11+j*80,397+extra)
- if(pageCount()>1)for(let j=0;j<pageCount();j++){
+ if(year===2009){
+  if(!editing)target(132,354,21,34,spotlight)
+  line('M145 378l3 3','#888',1.6)
+  c.beginPath();c.arc(143,376,3,0,Math.PI*2);c.stroke()
+  for(let j=0;j<pageCount();j++){
+   dot(160+16*j,377,3,j===springPage?'white':'#777')
+   target(152+16*j,354,16,34,()=>settlePage(j))
+  }
+ }else if(pageCount()>1)for(let j=0;j<pageCount();j++){
  let x=160+(j-(pageCount()-1)/2)*28
  dot(x,372+extra,4,j===springPage?'white':'#ffffff69');target(x-14,354+extra,28,34,()=>settlePage(j))
  }
@@ -872,11 +913,7 @@ function other(){
  for(let j=-500;j<=500;j+=35){box(-500,j,1000,5,'white');box(j,-500,5,1000,'white')}
  path('M-480 -500H-190L-115 -60L-46 100L-130 500H-480','#94ccea');line('M90 -500L45 -100L80 200L30 500','#efb749',9)
  c.restore();txt('Seattle',160,283,22,'#505154');txt('📍',160,241,35);break
- case 7:
- box(0,20,320,bodyHeight,grad(20,bodyHeight,'#142d51','#4899e4','#112d54'));txt(cities[city],160,68,28)
- txt(conditions[city],80,155,76);txt(temperatures[city]+'°',227,154,68)
- for(let j=0;j<5;j++){let y=217+j*43;box(0,y,320,42,'#0003');txt(['MON','TUE','WED','THU','FRI'][j],50,y+22,16);txt(j%2?'☀️':'🌤️',148,y+22,24);txt((70+city+j)+'°    '+(56+j)+'°',248,y+22)}
- txt('‹     Sample forecast     ›',160,456,14);target(0,20,320,bodyHeight,()=>city=(city+1)%3);break
+ case 7:weatherApp();break
  case 11:
  if(page===5)return chooseTone(false)
  if(page===4){
@@ -1047,7 +1084,8 @@ function notificationCenter(){
   target(0,screenHeight-32,320,32,()=>center=false)
   if(today){
    txt(now.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'}),16,103,23,'white',300,'left')
-   txt('Seattle   •   Sunny   73°',16,155,17,'white',400,'left')
+   const w=conditionsFor()
+   txt(cities[city]+'   •   '+w.label+'   '+w.temp,16,155,17,'white',400,'left',284)
    target(0,130,320,50,()=>open(7))
    txt('Reminders',16,220,18,'white',500,'left')
    reminders.filter(r=>!r.done).slice(0,6).forEach((r,i)=>txt(r.title,16,260+i*40,15,'white',400,'left',290))
@@ -1060,9 +1098,10 @@ function notificationCenter(){
  for(let x=0;x<320;x+=4)box(x,20,1,bodyHeight,'#0001')
  txt('Notification Center',160,41,18)
  box(8,62,304,62,grad(62,62,'#7599ba','#365473'),6)
- txt('☀',41,93,36,'#ffdf67');txt('Seattle',74,85,19,'white',600,'left')
- txt('Sunny   •   Sample forecast',74,106,12,'white',400,'left');txt('73°',275,93,29)
- target(8,62,304,62,()=>{city=0;open(7)})
+ const w=conditionsFor()
+ txt(w.symbol,41,93,34);txt(cities[city],74,85,19,'white',600,'left')
+ txt(w.label,74,106,12,'white',400,'left');txt(w.temp,270,93,27)
+ target(8,62,304,62,()=>open(7))
  box(8,131,304,33,'#14181dc9',5);txt('AAPL   122.04       YHOO   27.13',160,148,15,'#9eee9c')
  target(8,131,304,33,()=>open(5))
  }
@@ -1091,7 +1130,7 @@ function notificationCenter(){
 function stopVoice(){
  if(recognition){const rec=recognition;recognition=null;rec.abort()}
 }
-function askSiri(spoken=false){
+async function askSiri(spoken=false){
  const q=input.trim()
  if(!q)return
  stopVoice();blur();question=q;input=''
@@ -1111,7 +1150,15 @@ function askSiri(spoken=false){
  else if(contact>=0&&/^(text|message) /i.test(q)){
   const draft=q.slice(q.toLowerCase().indexOf(names[contact].toLowerCase())+names[contact].length).replace(/^[:, ]+/,'')
   open(0);conversation(contact);edit(draft);return
- }else if(/weather|temperature/i.test(q))siriAnswer='It’s sunny and 73° in Seattle. This is a sample forecast.'
+ }else if(/weather|temperature|forecast/i.test(q)){
+  const match=cities.findIndex(name=>q.toLowerCase().includes(name.toLowerCase()))
+  const i=match<0?city:match,w=conditionsFor(i)
+  siriAnswer='Checking the weather in '+cities[i]+'…'
+  await w.pending
+  if(app!==siriId||question!==q)return
+  siriAnswer=w.days.length?cities[i]+': '+w.label+', '+w.temp+'F. High '+w.days[0].high+', low '+w.days[0].low+'.':'Weather is unavailable right now.'
+  refresh=true
+ }
  else if(/time/i.test(q))siriAnswer='It’s '+time()+'.'
  else if(/date|day is/i.test(q))siriAnswer=now.toLocaleDateString('en-US',{dateStyle:'full'})
  else if(/play music|play a song/i.test(q)){playing=true;siriAnswer='Playing '+music[track]+'.'}
@@ -1375,6 +1422,22 @@ function extraApp(){
   break
  }
  case 42:{
+  if(year===2009){
+   box(0,20,320,460,grad(20,460,'#1e242d','#495869'))
+   box(0,20,320,46,grad(20,46,'#cdd6de','#7b8ba2'))
+   box(8,27,304,31,'white',16)
+   txt(input?input+(focus?'|':''):'Search iPhone',24,43,16,input?'#111':'#777',400,'left',268)
+   target(8,27,304,31,()=>edit(input))
+   const q=input.trim().toLowerCase()
+   if(q){
+    const results=[...layout,...dock,...installed].filter(id=>apps[id].toLowerCase().includes(q)).map(id=>[apps[id],()=>open(id)])
+    names.forEach((n,j)=>{if(n.toLowerCase().includes(q))results.push([n,()=>open(16,j+1)])})
+    notes.forEach((n,j)=>{if(n.toLowerCase().includes(q))results.push([n,()=>open(10,j+1)])})
+    results.slice(0,focus?4:8).forEach(([label,fn],j)=>row(66+j*49,label,'',fn,49))
+    if(!results.length)txt('No Results',160,130,16)
+   }
+   break
+  }
   bar('Search','Cancel',()=>open(-1))
   box(14,76,292,37,'white',11)
   txt(input+(focus?'|':'' )||'Search apps',25,95,17,'#222',400,'left',266)
