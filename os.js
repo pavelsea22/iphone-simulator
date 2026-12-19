@@ -3,9 +3,10 @@ import {wallpaper,status8} from './ios8'
 import {parseReminder} from './ios5'
 import {weather,cities} from './weather'
 import {deviceWallpaper} from './modern'
-import {panel,gen,pro,single,capture,island,widgets,model,version,capacity,serial,year,layout,utilities,four,ios5,five,recent,seven,notch,eleven,topInset,fullHeight,dock,flat,ios6,screenHeight,slots} from './models'
+import {panel,gen,pro,single,capture,island,widgets,model,version,capacity,serial,year,layout,utilities,four,ios5,five,recent,seven,notch,eleven,topInset,fullHeight,dock,flat as hardwareFlat,fiveC,ios6,screenHeight,slots} from './models'
 import {c,box,txt,line,path,dot,grad,icon,iconsReady,apps,surface,fontFamily} from './display'
 import {reply,names} from './replies'
+const flat=hardwareFlat||fiveC
 const extra=screenHeight-480, bodyHeight=screenHeight-20
 const storageKey=panel?'iphone:'+model:'iphone'+String(year).slice(-2)
 const catalog=[22,23,24,25]
