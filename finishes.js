@@ -13,6 +13,7 @@ const finishes={
  'iPhone 4':{...black,...white},
  'iPhone 4S':{...black,...white},
  'iPhone 5':{'Black & Slate':'#525867','White & Silver':'#d3d4d5'},
+ 'iPhone 5c':{Blue:'#43b9e9',Green:'#a5df42',Pink:'#ff657b',Yellow:'#ffe04b',White:'#f5f5f5'},
  'iPhone 6':{'Space Gray':'#99989a',...silver,...gold},
  'iPhone 7':{...black,'Jet Black':'#060609',...silver,...gold,'Rose Gold':'#dcaba1',...red},
  'iPhone 8':{...gray,...silver,Gold:'#edcbbc',...red},
