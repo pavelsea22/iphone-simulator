@@ -512,6 +512,40 @@ async function verify(){
  tap(230,460);has('37.77490, -122.41940')
  assert(!JSON.stringify(localStorage).includes('37.7749'))
  home()
- console.log('All 34 models, Maps, location, Notes drawings, finishes, 3GS Spotlight, weather, hardware, apps, gestures, messaging and persistence passed.')
+ // Home screen tests
+ // Rearrangement starts on the initial long press, without any downloads.
+ boot('iPhone 7')
+ const event=(x,y)=>{
+  const point=new T.Vector3((x-160)*58.5/320,(284-y)*104.05/568,5.59).project(sim.camera)
+  return {pointerId:5,clientX:(point.x+1)*600,clientY:(1-point.y)*450,button:0,preventDefault:noop}
+ }
+ const board=()=>JSON.parse(localStorage.iphone16).board
+ elements.view.onpointerdown(event(47,51));clock+=700;sim.tick()
+ elements.view.onpointermove(event(198,51));draw()
+ elements.view.onpointerup(event(198,51));draw()
+ assert.deepEqual(board().grid.slice(0,4),[1,2,0,3])
+ boot('iPhone 7');tap(47,51);has('Calendar');sim.hardware('home');draw()
+ assert(sim.hold(47,51));draw()
+ tap(174,29);assert(!texts.includes('Cancel')) // Messages stays protected.
+ tap(25,29);has('Remove “Calendar”?');tap(220,281)
+ assert(board().removed.includes(1))
+ boot('iPhone 7');assert(!texts.includes('Calendar'))
+ tap(122,276);has('Restore Apps');tap(245,85);has('Calendar')
+ tap(259,140);draw();assert(!board().removed.length);assert.equal(board().grid.at(-1),1)
+ boot('iPhone 16')
+ const modernBoard=()=>JSON.parse(localStorage['iphone:iPhone 16']).board
+ assert(sim.hold(47,225));draw()
+ sim.swipe({x:47,y:225},{x:48,y:611},true);draw()
+ assert.equal(modernBoard().tray[0],33);assert.equal(modernBoard().grid[0],12)
+ const dragStart={x:47,y:225}
+ sim.swipe(dragStart,{x:314,y:220},false);draw()
+ sim.swipe(dragStart,{x:45,y:60},true);draw()
+ assert.equal(modernBoard().grid[16],12)
+ tap(267,3);tap(45,60);has('WXYZ')
+ boot('iPhone 16');next();tap(198,224);has('Compass')
+ assert(sim.hold(118,122));draw();tap(94,97);has('Delete “Compass”?');tap(222,280)
+ boot('iPhone 16');next();tap(198,224);assert(!texts.includes('Compass'));has('Voice Memos')
+ boot('iPhone 6');assert(sim.hold(47,51));draw();assert(!texts.includes('×'))
+ console.log('All 34 models, Home Screen editing, Maps, location, Notes drawings, finishes, 3GS Spotlight, weather, hardware, apps, gestures, messaging and persistence passed.')
 }
 verify().then(()=>process.exit(),err=>{console.error(err);process.exit(1)})

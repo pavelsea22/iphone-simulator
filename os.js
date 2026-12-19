@@ -1,3 +1,4 @@
+import {loadHome,canRemove,reposition,startIndex,firstPage} from './homescreen'
 import {createSketch} from './sketch'
 import {createMaps} from './maps'
 const {walls,sounds}=globalThis.iphoneMedia??{walls:{},sounds:{}}
@@ -5,7 +6,7 @@ import {wallpaper,status8} from './ios8'
 import {parseReminder} from './ios5'
 import {weather,cities} from './weather'
 import {deviceWallpaper} from './modern'
-import {panel,gen,pro,single,capture,island,widgets,model,version,capacity,serial,year,layout,utilities,four,ios5,five,recent,seven,notch,eleven,topInset,fullHeight,dock,flat as hardwareFlat,fiveC,ios6,screenHeight,slots} from './models'
+import {panel,gen,pro,single,capture,island,widgets,model,version,capacity,serial,year,four,ios5,five,recent,seven,notch,eleven,topInset,fullHeight,flat as hardwareFlat,fiveC,ios6,screenHeight,slots} from './models'
 import {c,box,txt,line,path,dot,grad,icon,iconsReady,apps,surface,fontFamily} from './display'
 import {reply,names} from './replies'
 const flat=hardwareFlat||fiveC
@@ -16,6 +17,9 @@ const catalog=[22,23,24,25]
 let data={}
 try{data=JSON.parse(localStorage[storageKey]||'{}')}catch{}
 let installed=year===2007?[]:(data.installed||[]).filter(id=>catalog.includes(id))
+const board=loadHome(data.board,installed)
+const {grid,tray,removed}=board
+const availableApps=()=>[...grid,...tray,...board.folder]
 let threads=data.threads||names.map((n,i)=>[{body:['Hey! How’s the new iPhone?','Want to take photos this weekend?','Pizza tonight?'][i]}]),unread=data.unread||[0,0,0],notes=data.notes||[],pending=data.pending||[]
 let reminders=data.reminders||[],dismissed=data.dismissed||[],best=data.best||0,rounds=data.rounds||0
 const quiet={manual:false,scheduled:false,from:1320,to:420,...data.quiet}
@@ -41,7 +45,7 @@ function toggleQuiet(){
  }
  save()
 }
-function save(){try{localStorage[storageKey]=JSON.stringify({city,alarm,ringtone,quiet,threads,unread,notes,pending,installed,reminders,dismissed,best,rounds,lastScore:deadline?data.lastScore:score})}catch{}}
+function save(){try{localStorage[storageKey]=JSON.stringify({city,alarm,ringtone,quiet,threads,unread,notes,pending,installed,board,reminders,dismissed,best,rounds,lastScore:deadline?data.lastScore:score})}catch{}}
 let app=-1,page=0,chat=-1,locked=false,sleep=false,shutdown=false,powerOff=false,silent=false,vol=10,muted=false,ac,refresh=true,targets=[],input='',focus=false,offset=0,limit=0,slider=0,banner='',expiry=0,alert=-1,animation=-Infinity,origin=[160,screenHeight/2],now=new Date(),last=0
 iconsReady.then(()=>{refresh=true})
 let month=new Date(),selected=month.getDate(),photo=-1,photos=[0,1,2,3,4,5],playing=false,track=0,beat=0,stopwatch=0,started=0,call=0,brightness=1,wifi=true,city=cities[data.city]?data.city:0,stock=0,calc='0',operand=0,op='',replace=false
@@ -177,6 +181,7 @@ function settlePage(next){
  pageShift=reduceMotion?0:settleFrom
 }
 function open(i,p=0){
+ if(removed.includes(i)){notify('Restore '+apps[i]+' in the App Store');return}
  if(app===10){drawing=false;sketch=null}
  if(app===6)maps.cancel()
  stopPreview()
@@ -235,7 +240,7 @@ function target(x,y,w,h,fn,tileId){targets.push({x,y,w,h,fn,tileId})}
 function at(x,y){return targets.findLast(b=>x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h)}
 export function hold(x,y){
  if(mapsActive()&&!at(x,y))return maps.drop(x,y)
- if(ringing||controls||center||app>=0||locked||shutdown||sleep||editing||!installed.length||at(x,y)?.tileId===undefined)return false
+ if(ringing||controls||center||(app>=0&&app!==21)||locked||shutdown||sleep||deleting!==null||at(x,y)?.tileId===undefined)return false
  editing=refresh=true
  return true
 }
@@ -243,11 +248,13 @@ export function action(x,y){
  if(sleep){if(notch&&!powerOff){sleep=false;refresh=true}return}
  const b=at(x,y)
  if(b){b.fn();refresh=true;return}
+ if(editing){stopEditing();refresh=true;return}
  if(mapsActive()&&maps.canPan(y))maps.tap(x,y)
  if(focus)blur()
 }
 export function swipe(start,end,done){
  if(ringing||sleep||deleting!==null)return
+ if(editing&&moveIcon(start,end,done))return
  if(notch&&!shutdown){
   if(end.y!==undefined)start.edgeY=end.y
   const dy=(start.edgeY??start.y)-start.y
@@ -344,6 +351,7 @@ function status(){
   const ink=light?'white':'#111'
   if(!light)box(0,-topInset,320,38,'#f8f8f8')
   txt(locked?'':time().split(' ')[0],44,2,13,ink,600)
+  if(editing)return
   if(airplane)txt('✈',249,2,12,ink)
   else for(let j=0;j<4;j++)box(243+j*3.4,4-j*2,2.6,3+j*2,ink,1)
   if(wifi){
@@ -367,29 +375,96 @@ function status(){
  box(291,5,24,11,'white',2);box(315,8,2,5,'white');box(292,6,22,9,'#111',1);box(293,7,20,7,grad(7,7,'#e5ffd0','#56ce30','#9be85f'))
 }
 let springPage=0,editing=false,deleting=null
-function stopEditing(){editing=false;deleting=null}
+let lift=null
+export function cancelLift(){const active=!!lift;lift=null;refresh=true;return active}
+function stopEditing(){editing=false;deleting=null;cancelLift()}
+function moveIcon(start,end,done){
+ const id=lift?.id??at(start.x,start.y)?.tileId
+ if(id===undefined)return false
+ if(!Number.isFinite(end.x)||!Number.isFinite(end.y)){
+  if(done)cancelLift()
+  return true
+ }
+ const {x,y}=end
+ const dir=app===21?0:x<17?-1:x>303?1:0
+ const edgeTime=lift?.dir===dir?lift.edgeTime:performance.now()
+ const preview={grid:[...grid],tray:[...tray],folder:[...board.folder]}
+ let area,index
+ if(app===21){
+  area='folder';index=Math.floor(x/80)
+ }else if(y>=screenHeight-(flat?82:91)){
+  area='tray'
+  const count=Math.min(4,tray.length+Number(!tray.includes(id)))
+  index=Math.floor((x-160)/(flat?75:80)+count/2)
+  index=Math.max(0,Math.min(count-1,index))
+ }else{
+  area='grid'
+  const row=Math.round((y-(notch?61:flat?51:58))/(notch?82:flat?75:84))-(widgets&&!springPage?2:0)
+  const col=Math.min(3,Math.max(0,Math.floor((x-(flat?10:0))/(flat?75:80))))
+  index=startIndex(springPage)+Math.max(0,Math.min((springPage?slots:firstPage)-1,row*4+col))
+ }
+ reposition(preview,id,area,index)
+ lift={id,x,y,dir,edgeTime,preview}
+ refresh=true
+ if(done){
+  reposition(board,id,area,index)
+  springPage=Math.min(springPage,pageCount()-1)
+  cancelLift();save()
+ }
+ return true
+}
+function drawLift(){
+ if(!lift)return
+ const {x,y,id}=lift
+ c.save();c.translate(x,y);c.scale(1.12,1.12)
+ c.shadowColor='#0008';c.shadowBlur=8;c.shadowOffsetY=4
+ icon(id,-28,-28,now);c.restore()
+}
+function dockX(j){return (flat?22:11)+(j+(4-(lift?.preview??board).tray.length)/2)*(flat?75:80)}
+function dockTiles(y){(lift?.preview??board).tray.forEach((id,j)=>tile(id,dockX(j),y))}
 function deleteDialog(){
  const id=deleting
  // Only the dialog buttons may receive taps while confirming.
  targets=[]
  box(0,20,320,bodyHeight,'#0007')
- box(17,163,286,154,'#ffffffaa',14)
- box(19,165,282,150,grad(165,150,'#455c80','#10254a'),12)
- txt('Delete “'+apps[id]+'”?',160,193,20)
- txt('You can reinstall it from the App Store.',160,229,14,'white',400,'center',264)
- btn(28,258,128,46,'Cancel',()=>deleting=null)
- btn(164,258,128,46,'Delete',()=>{
-  installed=installed.filter(item=>item!==id)
+ const verb=recent&&!eleven&&!installed.includes(id)?'Remove':'Delete'
+ const title=verb+' “'+apps[id]+'”?'
+ const message='You can reinstall it from the App Store.'
+ const confirm=()=>{
+  if(installed.includes(id))installed=installed.filter(item=>item!==id)
+  else removed.push(id)
+  const removeIcon=value=>{
+   const list=[grid,tray,board.folder].find(items=>items.includes(value))
+   list.splice(list.indexOf(value),1)
+  }
+  removeIcon(id)
+  if(app===21&&!board.folder.length){removeIcon(21);open(-1)}
+  if(id===15)playing=false
   if(id===23)roll=5
   if(id===24)degrees=20
   springPage=Math.min(springPage,pageCount()-1)
   deleting=null
-  if(!installed.length)stopEditing()
   save()
- },red)
+ }
+ if(flat){
+  box(22,165,276,143,'#fafafaf7',14)
+  txt(title,160,195,17,'#151515',600,'center',260)
+  txt(message,160,228,13,'#222',400,'center',256)
+  box(22,260,276,.6,'#aaa');box(160,260,.6,48,'#aaa')
+  txt('Cancel',91,284,17,'#007aff');txt(verb,229,284,17,'#ff3b30',400)
+  target(22,260,138,48,()=>deleting=null);target(160,260,138,48,confirm)
+  return
+ }
+ box(17,163,286,154,'#ffffffaa',14)
+ box(19,165,282,150,grad(165,150,'#455c80','#10254a'),12)
+ txt(title,160,193,20)
+ txt(message,160,229,14,'white',400,'center',264)
+ btn(28,258,128,46,'Cancel',()=>deleting=null)
+ btn(164,258,128,46,'Delete',confirm,red)
 }
-function pageCount(){return flat?2:Math.ceil((layout.length+installed.length)/slots)}
+function pageCount(){return 1+Math.ceil(Math.max(0,grid.length-firstPage)/slots)}
 function tile(i,x,y){
+ if(lift?.id===i)return
  if(editing){
   c.save();c.translate(x+28,y+28)
   c.rotate(.045*Math.sin(Date.now()/65+i*2));c.translate(-x-28,-y-28)
@@ -412,9 +487,10 @@ function tile(i,x,y){
  if(!i&&unread.some(Boolean)){dot(x+54,y+4,12,'white');dot(x+54,y+4,10,'red');txt(unread.reduce((a,b)=>a+b),x+54,y+5,13)}
  if(editing){
   c.restore()
-  if(installed.includes(i)){
+  target(x-9,y-6,76,flat?74:81,()=>{if(i===21)open(i)},i)
+  if(installed.includes(i)||canRemove(i)){
    dot(x+3,y+3,13,'white');dot(x+3,y+3,11,'#16171b')
-   txt('×',x+3,y+3,20)
+   txt(widgets?'−':'×',x+3,y+3,20)
    target(x-11,y-10,35,35,()=>deleting=i)
   }
  }else target(x-9,y-6,76,flat?74:81,()=>{origin=[x+28,y+28];open(i)},i)
@@ -445,29 +521,31 @@ function weatherApp(){
  txt('Open-Meteo   •   °F'+(w.time?'   •   '+w.time+' local':''),160,screenHeight-23,12)
 }
 function homeWidgets(x,y){
- const w=conditionsFor()
  const h=notch?126:114
  for(const [j,id] of [7,1].entries()){
+  if(removed.includes(id))continue
   const left=x+22+j*150
   box(left,y,126,h,j?'white':grad(y,h,'#1267b6','#68b4ed'),18)
   txt(apps[id],left+63,y+h+10,10.7,'white',500)
   if(!editing)target(left,y,126,h,()=>open(id))
  }
- txt(cities[city],x+34,y+19,14,'white',600,'left',102)
- txt(w.temp,x+33,y+47,35,'white',400,'left')
- txt(w.symbol,x+44,y+h-36,19)
- txt(w.label,x+34,y+h-15,12,'white',600,'left',103)
+ if(!removed.includes(7)){
+  const w=conditionsFor()
+  txt(cities[city],x+34,y+19,14,'white',600,'left',102)
+  txt(w.temp,x+33,y+47,35,'white',400,'left')
+  txt(w.symbol,x+44,y+h-36,19)
+  txt(w.label,x+34,y+h-15,12,'white',600,'left',103)
+ }
+ if(removed.includes(1))return
  txt(now.toLocaleDateString('en-US',{weekday:'long'}).toUpperCase(),x+184,y+19,10,'#f33',600,'left')
  txt(now.getDate(),x+183,y+47,35,'#111',400,'left')
  txt('No events today',x+184,y+h-19,11,'#777',400,'left')
 }
-const split=widgets?16:eleven?20:19
 function pages(){
  for(let p=0;p<pageCount();p++){
   const x=pageShift+(p-springPage)*320
   if(Math.abs(x)>=320)continue
-  const items=flat?(p?[...layout.slice(split),...installed]:layout.slice(0,split)):
-   [...layout,...installed].slice(p*slots,(p+1)*slots)
+  const items=(lift?.preview??board).grid.slice(startIndex(p),startIndex(p+1))
   const offset=widgets&&!p?8:0
   if(offset)homeWidgets(x,notch?36:26)
   items.forEach((id,j)=>tile(id,x+(flat?22:11)+j%4*(flat?75:80),(notch?36:flat?26:30)+Math.floor((j+offset)/4)*(notch?82:flat?75:84)))
@@ -481,14 +559,14 @@ function home(){
   const base=screenHeight-82
   if(notch)box(8,base+9,304,76,'#fafaff57',27)
   else box(0,base,320,82,recent?'#f6f7ff61':grad(base,82,'#a29bb9ef','#85859eef'))
-  dock.forEach((id,j)=>tile(id,22+j*75,base+(notch?21:recent?15:8)))
+  dockTiles(base+(notch?21:recent?15:8))
   if(gen>=14&&!editing&&!pageShift){
    box(126,base-25,68,22,'#ffffff45',11)
    line('M145 '+(base-11)+'l3 3','white',1.4)
    c.beginPath();c.arc(142,base-14,3.4,0,Math.PI*2);c.stroke()
    txt('Search',168,base-14,10,'white',500)
    target(126,base-26,68,25,()=>{open(42);edit()})
-  }else for(let j=0;j<2;j++){
+  }else for(let j=0;j<pageCount();j++){
    dot(153+14*j,base-14,3,j===springPage?'white':'#fff6')
    target(146+j*14,base-30,14,30,()=>settlePage(j))
   }
@@ -510,7 +588,7 @@ function home(){
   box(0,422+extra,320,58,grad(422+extra,58,'#ffffffb0','#9ea7adaa','#383c43ee'))
   box(0,422+extra,320,1,'#fff9')
   c.save();c.globalAlpha=.29;c.translate(0,455+extra);c.scale(1,-.65)
-  for(let j=0;j<4;j++)icon(12+j,11+j*80,-57,now)
+  ;(lift?.preview??board).tray.forEach((id,j)=>{if(lift?.id!==id)icon(id,dockX(j),-57,now)})
   c.restore()
   box(0,455+extra,320,25,grad(455+extra,25,'#30374200','#303742eb'))
  }else if(year===2009){
@@ -522,7 +600,7 @@ function home(){
   for(let j=0;j<320;j+=3)box(j,390,1,90,'#fff2')
  }
  pages()
- for(let j=0;j<4;j++)tile(12+j,11+j*80,397+extra)
+ dockTiles(397+extra)
  if(year===2009){
   if(!editing)target(132,354,21,34,spotlight)
   line('M145 378l3 3','#888',1.6)
@@ -1039,7 +1117,25 @@ function store(){
  bar('App Store')
  box(0,65,320,415+extra,'white')
  box(0,65,320,46,flat?'#007aff':grad(65,46,'#495b78','#172941'))
- txt('Featured',14,88,20,'white',700,'left');txt('Local demos',302,88,13,'#c7d9ee',500,'right')
+ txt(page<0&&removed.length?'Apple Apps':'Featured',14,88,20,'white',700,'left');if(!removed.length)txt('Local demos',302,88,13,'#c7d9ee',500,'right')
+ if(removed.length){
+  const restoring=page<0
+  btn(185,70,126,35,restoring?'Featured':'Restore Apps',()=>page=restoring?0:-1,blue,14)
+  if(restoring){
+   const start=(-page-1)*6
+   removed.slice(start,start+6).forEach((id,j)=>{
+    const y=115+54*j
+    c.save();c.translate(12,y+4);c.scale(.77,.77);icon(id,0,0,now);c.restore()
+    txt(apps[id],68,y+26,17,'#14233b',500,'left')
+    btn(219,y+8,90,35,download?.id===id?'Loading…':'Restore',()=>{
+     if(!download){download={id,start:Date.now()};page=-1}
+    },blue,14)
+   })
+   if(start)btn(12,440,100,34,'Previous',()=>page++)
+   if(start+6<removed.length)btn(205,440,100,34,'Next',()=>page--)
+   return
+  }
+ }
  catalog.forEach((id,j)=>{
  let y=111+79*j
  icon(id,10,y+10,now)
@@ -1056,7 +1152,7 @@ function store(){
  download={id,start:Date.now()};page=0
  },page===id?green:blue,13)
  })
- txt('Hold a Home screen icon to delete downloads.',160,455,13,'#50647b',400)
+ txt('Hold an icon to rearrange or remove apps.',160,455,13,'#50647b',400)
 }
 function voiceMemos(){
  bar('Voice Memos')
@@ -1131,7 +1227,7 @@ function reminderApp(){
 }
 function checkAlerts(t){
  for(const r of reminders){
-  if(!r.done&&!r.notified&&r.due&&r.due<=t&&!powerOff){
+  if(!removed.includes(26)&&!r.done&&!r.notified&&r.due&&r.due<=t&&!powerOff){
    r.notified=true;save();refresh=true
    if(locked&&dnd(t))continue
    notify('Reminder: '+r.title,-2);expiry=t+4000
@@ -1215,7 +1311,7 @@ async function askSiri(spoken=false){
   siriAnswer=pending.length?pending.map(r=>r.title).join(', '):'Your list is empty.'
  }else if(/^open /i.test(q)){
   const id=apps.findIndex(name=>name.toLowerCase()===q.slice(5).replace(/[.?!]$/,'').toLowerCase())
-  if([...layout,...utilities,...installed,12,13,14,15].includes(id)){open(id);return}
+  if(availableApps().includes(id)){open(id);return}
   siriAnswer='I can’t find that app on this iPhone.'
  }else if(contact>=0&&/^call /i.test(q)){open(12);input=names[contact];call=Date.now();return}
  else if(contact>=0&&/^(text|message) /i.test(q)){
@@ -1401,7 +1497,7 @@ function newApp(){
  }else if(app===33){
   names.forEach((name,j)=>row(65+j*59,name,'FaceTime Video',()=>{open(12,2);input=name;call=Date.now()}))
  }else if(app===34){
-  const tips=[notch?'Swipe down from the top right for Control Center.':'Swipe up from the bottom of the display to open Control Center.',notch?'Hold the side button to ask Siri for a reminder.':'Hold the Home button to ask Siri for a reminder.','Press and hold a downloaded app, then tap × to delete it.']
+  const tips=[notch?'Swipe down from the top right for Control Center.':'Swipe up from the bottom of the display to open Control Center.',notch?'Hold the side button to ask Siri for a reminder.':'Hold the Home button to ask Siri for a reminder.','Hold an icon to move it or tap its removal badge.']
   icon(34,132,127,now)
   wrap(tips[page],256,19).forEach((s,j)=>txt(s,160,230+j*25,19,'#161616',400))
   btn(105,388,110,39,'Next Tip',()=>page=(page+1)%tips.length)
@@ -1501,7 +1597,7 @@ function extraApp(){
    target(8,27,304,31,()=>edit(input))
    const q=input.trim().toLowerCase()
    if(q){
-    const results=[...layout,...dock,...installed].filter(id=>apps[id].toLowerCase().includes(q)).map(id=>[apps[id],()=>open(id)])
+    const results=availableApps().filter(id=>apps[id].toLowerCase().includes(q)).map(id=>[apps[id],()=>open(id)])
     names.forEach((n,j)=>{if(n.toLowerCase().includes(q))results.push([n,()=>open(16,j+1)])})
     notes.forEach((n,j)=>{if(n.toLowerCase().includes(q))results.push([n,()=>open(10,j+1)])})
     results.slice(0,focus?4:8).forEach(([label,fn],j)=>row(66+j*49,label,'',fn,49))
@@ -1513,7 +1609,7 @@ function extraApp(){
   box(14,76,292,37,'white',11)
   txt(input+(focus?'|':'' )||'Search apps',25,95,17,'#222',400,'left',266)
   target(14,76,292,37,()=>edit(input))
-  const matches=[...layout,...dock,...utilities,...installed].filter(i=>apps[i].toLowerCase().includes(input.trim().toLowerCase()))
+  const matches=availableApps().filter(i=>apps[i].toLowerCase().includes(input.trim().toLowerCase()))
   matches.slice(0,5).forEach((id,i)=>row(128+i*55,apps[id],'',()=>open(id),55))
   if(!matches.length)txt('No Results',160,180,16,'#555')
   break
@@ -1550,7 +1646,7 @@ function extraApp(){
  case 21:
  box(0,20,320,bodyHeight,flat?'#778599':grad(20,bodyHeight,'#48494d','#191a1c'))
  bar(apps[21],null,null,'Done',()=>open(-1))
- utilities.forEach((id,j)=>tile(id,11+80*j,94));break
+ ;(lift?.preview??board).folder.forEach((id,j)=>tile(id,11+80*j,94));break
  case 22:
  box(0,20,320,bodyHeight,page?'white':'#17191e')
  btn(85,372,150,56,page?'Turn Off':'Turn On',()=>page=1-page,page?red:green);break
@@ -1591,6 +1687,14 @@ function lock(){
 }
 export function draw(drag){
  const t=Date.now(),frame=performance.now(),a=Math.min(1,(frame-animation)/245)
+ if(lift?.dir&&frame-lift.edgeTime>430){
+  const next=springPage+lift.dir
+  if(next>=0&&next<pageCount()){
+   springPage=next;pageShift=0
+   moveIcon(null,lift,false)
+  }
+  lift.edgeTime=frame
+ }
  if(pageShift&&Number.isFinite(settleTime)){
   pageShift=settleFrom*(1-Math.min(1,(frame-settleTime)/280))**3
   refresh=true
@@ -1610,10 +1714,13 @@ export function draw(drag){
   refresh=true
  }
  if(download&&t-download.start>=1250){
- installed.push(download.id);save();springPage=pageCount()-1
+ const id=download.id
+ if(removed.includes(id))removed.splice(removed.indexOf(id),1)
+ else installed.push(id)
+ grid.push(id);save();springPage=pageCount()-1
  download=null;refresh=true;tone(880)
  }
- if(alarm.due&&t>=alarm.due){
+ if(!removed.includes(8)&&alarm.due&&t>=alarm.due){
   if(!powerOff&&t-alarm.due<60000)beginRing(true)
   alarm.due=0;save()
  }
@@ -1667,6 +1774,13 @@ export function draw(drag){
  else if(banner){box(6,25,308,52,'#102246ee',9);txt(banner,160,52,16,'white',600,'center',292);target(6,25,308,52,openAlert)}
  if(controls)controlCenter()
  if(volumeUntil&&!shutdown)volumeHUD()
+ if(editing){
+  if(notch&&!lift){
+   box(236,-11,63,26,'#222b',13);txt('Done',267,2,14)
+   target(232,-16,78,38,stopEditing)
+  }
+  drawLift()
+ }
  if(deleting!==null)deleteDialog()
  if(ringing)ringDialog()
  if(notch){

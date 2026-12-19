@@ -2,7 +2,7 @@ import {colorPicker} from './finishes'
 import {fiveC,models,panel,gen,mini,pro,single,actionButton,capture,model,year,recent,seven,notch,eleven,topInset,fullHeight,body as dimensions,flat,five,screenHeight,four,ios5,curved,capacity,serial} from './models'
 import * as T from 'three'
 import {surface,c} from './display'
-import {startStroke,mapZoom,draw,action,hold,swipe,hardware,unlockAudio,toggleAudio,typing} from './os'
+import {cancelLift,startStroke,mapZoom,draw,action,hold,swipe,hardware,unlockAudio,toggleAudio,typing} from './os'
 const $=id=>document.getElementById(id),view=$('view'),scene=new T.Scene(),camera=new T.PerspectiveCamera(26,1,1,900)
 $('model').innerHTML=models.map(([name])=>'<option>'+name+'</option>').join('')
 $('model').value=model
@@ -553,7 +553,7 @@ view.onpointerup=e=>{
  pointers.delete(e.pointerId)
  if(!drag)return
  if(drag.ink)drag.ink(hit(e),true)
- else if(!drag.pan&&!drag.held){
+ else if(!drag.pan&&(!drag.held||drag.moved&&drag.id==='screen')){
  if(drag.id==='screen'){if(drag.moved)swipe(drag,hit(e),true);else action(drag.x,drag.y)}
  else if(!drag.moved&&drag.id)hardware(drag.id,performance.now()-drag.time>900)
  }
@@ -561,7 +561,7 @@ view.onpointerup=e=>{
 }
 function cancelDrag(){
  if(drag?.ink)drag.ink({},true)
- if(drag?.id==='screen'&&drag.moved&&!drag.pan&&drag.mapX===undefined)swipe(drag,{x:drag.x,y:drag.oy??drag.y},true)
+ if(drag?.id==='screen'&&drag.moved&&!drag.pan&&drag.mapX===undefined&&!cancelLift())swipe(drag,{x:drag.x,y:drag.oy??drag.y},true)
  drag=null
 }
 view.onpointercancel=e=>{pointers.delete(e.pointerId);cancelDrag()}
