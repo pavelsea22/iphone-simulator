@@ -2,7 +2,7 @@ import {colorPicker} from './finishes'
 import {fiveC,models,panel,gen,mini,pro,single,actionButton,capture,model,year,recent,seven,notch,eleven,topInset,fullHeight,body as dimensions,flat,five,screenHeight,four,ios5,curved,capacity,serial} from './models'
 import * as T from 'three'
 import {surface,c} from './display'
-import {mapZoom,draw,action,hold,swipe,hardware,unlockAudio,toggleAudio,typing} from './os'
+import {startStroke,mapZoom,draw,action,hold,swipe,hardware,unlockAudio,toggleAudio,typing} from './os'
 const $=id=>document.getElementById(id),view=$('view'),scene=new T.Scene(),camera=new T.PerspectiveCamera(26,1,1,900)
 $('model').innerHTML=models.map(([name])=>'<option>'+name+'</option>').join('')
 $('model').value=model
@@ -524,6 +524,7 @@ view.onpointerdown=e=>{
   cancelDrag();return
  }
  drag={...hit(e),start:e,last:e,time:performance.now(),pan:e.button!==0}
+ if(!drag.pan&&drag.id==='screen')drag.ink=startStroke(drag)
 }
 view.onpointermove=e=>{
  if(!pointers.has(e.pointerId)){view.style.cursor=hit(e).id?'pointer':'grab';return}
@@ -537,6 +538,7 @@ view.onpointermove=e=>{
   distance=d;return
  }
  if(!drag)return
+ if(drag.ink){drag.ink(hit(e),false);return}
  let dx=e.clientX-drag.last.clientX,dy=e.clientY-drag.last.clientY
  if(Math.hypot(e.clientX-drag.start.clientX,e.clientY-drag.start.clientY)>4)drag.moved=true
  if(!drag.moved)return
@@ -550,13 +552,15 @@ view.onpointermove=e=>{
 view.onpointerup=e=>{
  pointers.delete(e.pointerId)
  if(!drag)return
- if(!drag.pan&&!drag.held){
+ if(drag.ink)drag.ink(hit(e),true)
+ else if(!drag.pan&&!drag.held){
  if(drag.id==='screen'){if(drag.moved)swipe(drag,hit(e),true);else action(drag.x,drag.y)}
  else if(!drag.moved&&drag.id)hardware(drag.id,performance.now()-drag.time>900)
  }
  drag=null
 }
 function cancelDrag(){
+ if(drag?.ink)drag.ink({},true)
  if(drag?.id==='screen'&&drag.moved&&!drag.pan&&drag.mapX===undefined)swipe(drag,{x:drag.x,y:drag.oy??drag.y},true)
  drag=null
 }
@@ -574,7 +578,7 @@ function tick(){
  if(ios5&&drag?.id===(notch?'power':'home')&&!drag.pan&&!drag.moved&&!drag.held&&performance.now()-drag.time>=750){
   drag.held=true;hardware('home',true)
  }
- if(drag?.id==='screen'&&!drag.pan&&!drag.moved&&drag.held===undefined&&performance.now()-drag.time>=600){
+ if(drag?.id==='screen'&&!drag.ink&&!drag.pan&&!drag.moved&&drag.held===undefined&&performance.now()-drag.time>=600){
   drag.held=hold(drag.x,drag.y)
  }
  let state=draw(drag)

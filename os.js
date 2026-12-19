@@ -1,3 +1,4 @@
+import {createSketch} from './sketch'
 import {createMaps} from './maps'
 const {walls,sounds}=globalThis.iphoneMedia??{walls:{},sounds:{}}
 import {wallpaper,status8} from './ios8'
@@ -8,6 +9,7 @@ import {panel,gen,pro,single,capture,island,widgets,model,version,capacity,seria
 import {c,box,txt,line,path,dot,grad,icon,iconsReady,apps,surface,fontFamily} from './display'
 import {reply,names} from './replies'
 const flat=hardwareFlat||fiveC
+const sketchEnabled=version.startsWith('iOS ')&&parseInt(version.slice(4))>=9
 const extra=screenHeight-480, bodyHeight=screenHeight-20
 const storageKey=panel?'iphone:'+model:'iphone'+String(year).slice(-2)
 const catalog=[22,23,24,25]
@@ -130,7 +132,11 @@ function edit(v=''){
 }
 function changeText(v){
  input=v.slice(0,500)
- if(app===10){notes[page-1]=input;save()}
+ if(app===10){
+  if(typeof notes[page-1]==='string')notes[page-1]=input
+  else notes[page-1].text=input
+  save()
+ }
  sound(flat?'Tock':'vTock',()=>tone(1000,.023));refresh=true
 }
 function erase(){changeText(Array.from(input).slice(0,-1).join(''));caps=!input}
@@ -171,6 +177,7 @@ function settlePage(next){
  pageShift=reduceMotion?0:settleFrom
 }
 function open(i,p=0){
+ if(app===10){drawing=false;sketch=null}
  if(app===6)maps.cancel()
  stopPreview()
  const transition=!reduceMotion&&!locked&&!center&&!controls&&((app<0)!==(i<0))
@@ -712,9 +719,57 @@ function calculator(){
  }else if(a)btn(8+j%4*77,119+Math.floor(j/4)*(71+extra/5),a==='0'?149:72,65+extra/5,a,()=>press(a),j%4===3?['#ffcb76','#f88b00','#cd6200']:j<3?red:['#999','#595959','#333'],30)
  })
 }
+let sketch,drawing=false
+export function startStroke(p){
+ if(app!==10||!drawing||sleep||locked||shutdown||controls||center||ringing)return
+ if(sketch.begin(p))return sketch.move
+}
+function sketchNote(){
+ const idx=page-1,note=notes[idx]
+ if(!sketch){
+  const strokes=note?.strokes||[]
+  sketch=createSketch(strokes,()=>{
+   notes[idx]=strokes.length?{text:input,strokes}:input
+   save()
+  },()=>refresh=true)
+ }
+ if(drawing){sketch.draw(target,()=>drawing=false);return}
+ const hasInk=note?.strokes?.length
+ const start=()=>{blur();drawing=true}
+ bar('Notes','All Notes',()=>{sketch=null;page=0;blur()},focus?'Done':'Delete',focus?blur:()=>{
+  notes.splice(idx,1);sketch=null;page=0;save()
+ })
+ const bottom=screenHeight-(focus?216:0)-46
+ box(0,65,320,bottom-65,'white')
+ const lines=(input+(focus?'|':'')).split('\n').flatMap(part=>wrap(part,280,18))
+ const textHeight=hasInk&&!focus?Math.min(156,bottom-220):bottom-65
+ const visible=lines.slice(-Math.floor(textHeight/26))
+ visible.forEach((s,j)=>txt(s,19,85+j*26,18,'#282725',400,'left'))
+ target(0,65,320,bottom-65,()=>edit(input))
+ if(hasInk&&!focus){
+  const y=79+visible.length*26
+  sketch.preview(y,bottom-y-6)
+  target(0,y,320,bottom-y,start)
+ }
+ box(0,bottom,320,46,'#fafafa');box(0,bottom,320,.6,'#d4d4d5')
+ const gold='#ab7200'
+ txt('Aa',28,bottom+23,17,focus?gold:'#888',500)
+ target(0,bottom,60,46,()=>edit(input))
+ c.save();c.translate(244,bottom+23)
+ line('M-7 7L-6 2L4 -8L8 -4L-2 6ZM-6 2L-2 6M1 -5L5 -1',gold,1.8);c.restore()
+ txt('Draw',280,bottom+23,16,gold,500)
+ target(221,bottom,99,46,start)
+}
 function noteApp(){
  if(!page){bar('Notes',null,null,'+',()=>{notes.unshift('');page=1;save();edit()})
- notes.slice(0,8).forEach((s,j)=>row(65+j*50,s.slice(0,25)||'New Note','',()=>{page=j+1;edit(s)},50));return}
+ notes.slice(0,8).forEach((n,j)=>{
+  const text=typeof n==='string'?n:n.text,ink=n.strokes?.length
+  row(65+j*50,text.slice(0,25)||(ink?'Drawing':'New Note'),ink&&text?'Drawing':'',()=>{
+   page=j+1;sketch=null
+   if(ink){input=text;blur()}else edit(text)
+  },50)
+ });return}
+ if(sketchEnabled)return sketchNote()
  bar('Notes','All Notes',()=>{page=0;blur()},focus?'Done':'Delete',focus?blur:()=>{notes.splice(page-1,1);page=0;blur();save()})
  box(0,65,320,415+extra,flat?'white':grad(65,415+extra,'#e1cf86','#fff6bd','#fff8ce'))
  if(!flat){

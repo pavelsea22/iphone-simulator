@@ -392,6 +392,35 @@ for(const [model,version] of sim.models.slice(12)){
  sim.hardware('power');draw();sim.hardware('power');draw()
  has(notch?'Swipe up to open':'Press home to open');goHome()
 }
+// The last simulated pre-sketch OS and the first supported phone.
+boot('iPhone 6')
+tap(48,203);has('Notes');tap(275,42);assert(!texts.includes('Draw'))
+localStorage.iphone16=JSON.stringify({notes:['Old note']})
+boot('iPhone 7')
+tap(123,201);has('Notes');tap(80,92);has('Draw');has('Old note|')
+tap(272,327);has('Pen');has('Eraser')
+function drawStroke(){
+ const event=(x,y)=>{
+  const point=new T.Vector3((x-160)*58.5/320,(284-y)*104.05/568,5.59).project(sim.camera)
+  return {pointerId:7,clientX:(point.x+1)*600,clientY:(1-point.y)*450,button:0,preventDefault:noop}
+ }
+ elements.view.onpointerdown(event(50,144))
+ elements.view.onpointermove(event(85,192))
+ elements.view.onpointerup(event(130,205));draw()
+}
+const savedNote=()=>JSON.parse(localStorage.iphone16).notes[0]
+tap(65,538);drawStroke()
+assert.deepEqual(savedNote().strokes[0].points,[50,79,85,127,130,140])
+assert.equal(savedNote().strokes[0].ink,'#007aff')
+tap(214,492);drawStroke();assert.equal(savedNote().strokes[1].ink,null)
+tap(35,41);tap(35,41);assert.equal(savedNote(),'Old note')
+tap(95,41);tap(283,41);has('Old note');tap(30,545);typeText('!');draw()
+assert.equal(savedNote().text,'Old note!')
+boot('iPhone 7');tap(123,201);has('Drawing');tap(80,92);has('Old note!')
+tap(155,190);has('Undo');tap(283,41);tap(283,41)
+assert.equal(JSON.parse(localStorage.iphone16).notes.length,0)
+boot('iPhone 16');tap(122,308);has('Notes');tap(284,42);has('Draw')
+tap(275,410);has('Marker');drawStroke();tap(284,42);tap(32,42);has('Drawing')
 let thread=[]
 function say(body){
  thread.push({mine:true,body})
@@ -483,6 +512,6 @@ async function verify(){
  tap(230,460);has('37.77490, -122.41940')
  assert(!JSON.stringify(localStorage).includes('37.7749'))
  home()
- console.log('All 34 models, Maps, location,  finishes, 3GS Spotlight, weather, hardware, apps, gestures, messaging and persistence passed.')
+ console.log('All 34 models, Maps, location, Notes drawings, finishes, 3GS Spotlight, weather, hardware, apps, gestures, messaging and persistence passed.')
 }
 verify().then(()=>process.exit(),err=>{console.error(err);process.exit(1)})
