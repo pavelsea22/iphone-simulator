@@ -41,21 +41,25 @@ const firstDevice=models.length
 const widgetLayout=[33,1,2,3,13,10,26,8,29,28,35,18,6,32,30,11,7,38,40,36,31,5,37,17,34,9,21]
 for(const [name,date,os,gb,num] of devices)
  models.push(['iPhone '+name,'iOS '+os,gb,num,parseFloat(os)>=14?widgetLayout:models[10][4]])
+models.push(['iPhone 5c','iOS 7.0',16,'A1532',[0,1,2,3,7,8,6,28,10,26,5,27,29,17,18,30,11,21]])
 const selected=new URLSearchParams(globalThis.location?.search).get('model')
 const index=Math.max(0,models.findIndex(([name])=>name===selected))
 export const [model,version,capacity,serial,layout]=models[index]
-const device=devices[index-firstDevice]
+export const fiveC=model==='iPhone 5c'
+const device=fiveC?undefined:devices[index-firstDevice]
 export const panel=device?.slice(8),gen=parseInt(model.slice(7))||0
 export const se=model.includes(' SE'),pro=model.includes(' Pro'),mini=model.endsWith(' mini'),single=model==='iPhone 16e'
 export const island=gen===14&&pro||gen>=15&&!single, actionButton=gen===15&&pro||gen===16, capture=gen===16&&!single
 export const widgets=parseFloat(version.slice(4))>=14
-export const recent=index>=7, seven=index===7, notch=index>=9&&!se, eleven=index>=10
-export const flat=index>=6, year=device?.[1]??[2007,2008,2009,2010,2011,2012,2014,2016,2017,2017,2019][index]
-export const four=index>=3, ios5=index>=4, five=index===5, curved=index===1||index===2, modern=index>=2
+export const recent=!fiveC&&index>=7, seven=index===7, notch=!fiveC&&index>=9&&!se, eleven=!fiveC&&index>=10
+export const flat=!fiveC&&index>=6, year=fiveC?2013:device?.[1]??[2007,2008,2009,2010,2011,2012,2014,2016,2017,2017,2019][index]
+export const four=index>=3, ios5=index>=4, five=index===5||fiveC, curved=index===1||index===2, modern=index>=2
 export const screenHeight=notch?648:five||flat?568:480, slots=flat?24:five?20:16, ios6=five||flat
 export const topInset=notch?18:0, fullHeight=notch?693:screenHeight
 export const dock=eleven?[12,14,0,15]:[12,13,14,15]
-export const body=device?.slice(5,8)??[
+export const body=fiveC?[59.2,124.4,8.97]:device?.slice(5,8)??[
  [67.1,138.3,7.1],[67.3,138.4,7.3],[70.9,143.6,7.7],[75.7,150.9,8.3]
 ][index-7]
 export const utilities=recent?[16,19,20]:[16,9,19,20]
+
+models.splice(6,0,models.pop())
