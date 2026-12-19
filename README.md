@@ -14,9 +14,9 @@ On the 3GS, swipe right from the first Home screen or tap the magnifying glass f
 
 ### Maps
 
-Drag the map to pan and use pinch, double-tap, the wheel or the zoom controls to change scale. Hold a spot to drop a pin or use Search Maps. Set as Start moves the blue dot from its initial Seattle position. Choose another place, tap Directions and use Steps to preview the drive. The arrow returns to your starting point.
+Drag the map to pan and use pinch, double-tap, the wheel or the zoom controls to change scale. Hold a spot to drop a pin or use Search Maps. Set as Start moves the blue dot from its initial Seattle position. Choose another place, tap Directions and use Steps to preview the drive. Tap the arrow for Recenter or Use My Location. The latter asks the browser for a single position fix and makes it the starting point. It requires location permission and a secure browser context. The position stays in memory until replaced or the page reloads.
 
-Maps requires internet access. Visible tiles come from [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright). Submitted searches and the current map center go to [Photon](https://photon.komoot.io/). Directions sends the two selected points to [OSRM](https://project-osrm.org/). These public services may limit requests. Routes are previews without GPS tracking or live traffic.
+Maps requires internet access. Visible tiles come from [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright). Submitted searches and the approximate map center go to [Photon](https://photon.komoot.io/). Directions sends the two selected points to [OSRM](https://project-osrm.org/). These public services may limit requests. Routes are previews without GPS tracking or live traffic.
 
 ### Newer devices
 

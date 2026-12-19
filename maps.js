@@ -23,6 +23,7 @@ const examples=[
 export function createMaps({target,edit,blur,refresh}){
  let origin=seattle,center=origin,zoom=14.45,pin,route,step=-1
  let results=null,query='',message='',request,lastRoute=-Infinity,lastTap
+ let locationSheet=null
  const tiles=new Map()
  const world=()=>256*2**zoom
  const pixel=p=>[160+(wrap(p.x-center.x+.5)-.5)*world(),mid+(p.y-center.y)*world()]
@@ -32,6 +33,7 @@ export function createMaps({target,edit,blur,refresh}){
   refresh()
  }
  function scale(x,y,amount){
+  if(locationSheet)return true
   if(y<top||y>=bottom||results)return false
   const anchor=point(x,y)
   zoom=clamp(zoom+amount,2,19)
@@ -81,6 +83,7 @@ export function createMaps({target,edit,blur,refresh}){
   return loaded
  }
  function cancel(){
+  locationSheet=null
   request?.abort();request=null;message='';results=null;blur()
  }
  function clear(){
@@ -128,7 +131,7 @@ export function createMaps({target,edit,blur,refresh}){
   if(!query)return
   blur();results=[]
   const [lon,lat]=coords(center)
-  const params=new URLSearchParams({q:query,lat,lon,limit:6,lang:'en'})
+  const params=new URLSearchParams({q:query,lat:lat.toFixed(2),lon:lon.toFixed(2),limit:6,lang:'en'})
   return load('https://photon.komoot.io/api/?'+params,'Searching…',data=>{
    results=data.features.flatMap(({properties:p,geometry:g})=>{
     if(g.type!=='Point'||!g.coordinates.every(Number.isFinite))return []
@@ -191,7 +194,8 @@ export function createMaps({target,edit,blur,refresh}){
    path('M0 -6L5 5L0 3L-5 5Z','white');c.restore()
   }
   const [x,y]=pixel(origin)
-  dot(x,y,18,'#1683ff38');dot(x,y,8,'white');dot(x,y,6,blue)
+  const radius=origin.accuracy?origin.accuracy*world()/(40075016.69*Math.cos(coords(origin)[1]*rad)):18
+  dot(x,y,clamp(radius,9,1500),'#1683ff38');dot(x,y,8,'white');dot(x,y,6,blue)
   if(!pin)return
   const [px,py]=pixel(pin)
   c.save();c.translate(px,py)
@@ -238,6 +242,49 @@ export function createMaps({target,edit,blur,refresh}){
    control(157,y+64,142,'Directions',directions,true)
   }
  }
+ function locate(){
+  // Discard late callbacks after Cancel, locking, or leaving Maps.
+  const sheet=locationSheet={pending:true}
+  function fail(error){
+   if(sheet!==locationSheet)return
+   sheet.pending=false
+   sheet.error=error?.code===1?'Location denied. Check browser settings.':
+    error?.code===3?'Location timed out. Try again.':'Location unavailable. Try a dropped pin.'
+   refresh()
+  }
+  try{
+   navigator.geolocation.getCurrentPosition(({coords:p})=>{
+    if(sheet!==locationSheet)return
+    if(!Number.isFinite(p.latitude)||!Number.isFinite(p.longitude)){fail();return}
+    clear()
+    origin=center={...project(p.longitude,p.latitude),name:'My Location',accuracy:p.accuracy}
+    zoom=clamp(Math.log2(90*40075016.69*Math.cos(coords(origin)[1]*rad)/(256*(p.accuracy||20))),3,16)
+    refresh()
+   },fail,{enableHighAccuracy:true,maximumAge:30000,timeout:12000})
+  }catch{fail()}
+ }
+ function locationMenu(){
+  const y=mid-94
+  box(0,20,320,H-20,'#0004')
+  target(0,20,320,H-20,()=>locationSheet=null)
+  box(12,y,296,188,'#fafafc',16)
+  target(12,y,296,188,()=>{})
+  txt('Location',160,y+22,17,ink)
+  txt('×',286,y+21,22,'#687585')
+  target(266,y,42,40,()=>locationSheet=null)
+  txt('Use this device’s position once as the start.',160,y+46,13,ink,400)
+  txt('Map and search services receive the area.',160,y+64,12,ink,400)
+  txt('Directions shares route endpoints with OSRM.',160,y+81,12,ink,400)
+  if(locationSheet.pending){
+   txt('Finding location…',160,y+113,14,blue)
+   control(24,y+144,272,'Cancel',()=>locationSheet=null)
+   return
+  }
+  if(locationSheet.error)txt(locationSheet.error,160,y+102,12,'#af301c')
+  else txt('Start: '+origin.name,160,y+102,12,'#536273',500,'center',265)
+  control(24,y+131,106,'Recenter',()=>{clear();center=origin;zoom=15})
+  control(138,y+131,158,'Use My Location',locate,true)
+ }
  function draw(input,focus){
   const searching=!!results,y=searching||!recent?20:H-63
   if(!searching){
@@ -245,7 +292,7 @@ export function createMaps({target,edit,blur,refresh}){
    const ready=streets()
    if(ready){markers();scaleBar()}
    c.restore()
-   for(const [label,fn,i] of [['+',()=>scale(160,mid,1),0],['−',()=>scale(160,mid,-1),1],['',()=>{clear();center=origin;zoom=15},2]]){
+   for(const [label,fn,i] of [['+',()=>scale(160,mid,1),0],['−',()=>scale(160,mid,-1),1],['',()=>locationSheet={},2]]){
     const cy=top+12+i*40
     box(272,cy+2,39,38,'#0002',10);box(272,cy,39,38,'#fffffff2',10)
     txt(label,292,cy+19,25,blue,400)
@@ -282,6 +329,7 @@ export function createMaps({target,edit,blur,refresh}){
    txt('From '+origin.name,13,bottom+22,13,modern?ink:'white',500,'left',174)
    control(195,bottom+6,114,'Drop Pin',()=>drop(160,mid))
   }
+  if(locationSheet)locationMenu()
  }
- return {draw,scale,drop,tap,pan,submit,cancel,canPan:y=>!results&&y>=top&&y<bottom-(pin?109:0)}
+ return {draw,scale,drop,tap,pan,submit,cancel,canPan:y=>!locationSheet&&!results&&y>=top&&y<bottom-(pin?109:0)}
 }

@@ -466,6 +466,23 @@ async function verify(){
  tap(65,558);has('End Route');tap(65,558);has('Search Maps')
  sim.hardware('home');draw();assert(!sim.mapZoom({id:'screen',x:145,y:240},1))
  boot('iPhone 3GS');tap(194,133);has('Drop Pin');tap(230,460);has('Directions');home()
- console.log('All 34 models, Maps, finishes, 3GS Spotlight, weather, hardware, apps, gestures, messaging and persistence passed.')
+ // Only the explicit action may ask the browser for a location.
+ let fix,deny,requests=0
+ Object.defineProperty(global,'navigator',{configurable:true,value:{geolocation:{
+  getCurrentPosition(ok,fail){requests++;fix=ok;deny=fail}
+ }}})
+ tap(194,133);tap(292,177);has('Use My Location')
+ assert.equal(requests,0)
+ tap(200,303);has('Finding location…')
+ deny({code:1});draw();has('Location denied. Check browser settings.')
+ tap(200,303);tap(155,318)
+ const position={coords:{latitude:37.7749,longitude:-122.4194,accuracy:20}}
+ fix(position);draw();has('From Seattle')
+ tap(292,177);tap(200,303);fix(position);draw();has('From My Location')
+ assert.equal(requests,3)
+ tap(230,460);has('37.77490, -122.41940')
+ assert(!JSON.stringify(localStorage).includes('37.7749'))
+ home()
+ console.log('All 34 models, Maps, location,  finishes, 3GS Spotlight, weather, hardware, apps, gestures, messaging and persistence passed.')
 }
 verify().then(()=>process.exit(),err=>{console.error(err);process.exit(1)})

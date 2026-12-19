@@ -196,6 +196,7 @@ export function hardware(id,long=false){
  refresh=true
  if(ringing&&['home','power'].includes(id)){endRing(ringing.alarm&&id==='power');return}
  if(controls&&id==='home'){controls=false;return}
+ if(id==='power'&&app===6)maps.cancel()
  if(id==='power'){stopPreview();controls=false;animation=-Infinity;pageShift=velocity=0;settleTime=-Infinity}
  if(powerOff){if(id==='power'){powerOff=sleep=false;locked=true;tone(600)}return}
  if(id==='capture'&&capture){
