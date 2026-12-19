@@ -1,13 +1,14 @@
 import {classic} from './os3icons'
 import {flatIcon} from './ios8'
 import artwork from './icons.json'
-import {widgets,panel,year,recent,seven,notch,eleven,topInset,fullHeight,flat,five,screenHeight,four,ios5,modern,utilities} from './models'
+import {widgets,panel,year,recent,seven,notch,eleven,topInset,fullHeight,flat as hardwareFlat,fiveC,five,screenHeight,four,ios5,modern,utilities} from './models'
 export function surface(w,h,s=1){
  const a=document.createElement('canvas');a.width=w*s;a.height=h*s
  const c=a.getContext('2d');c.scale(s,s);c.textBaseline='middle'
  return c
 }
-export const c=panel?surface(...panel):notch?(eleven?surface(828,1792):surface(1125,2436)):flat?surface(750,1334):surface(320,screenHeight,four?2:1)
+const flat=hardwareFlat||fiveC
+export const c=panel?surface(...panel):notch?(eleven?surface(828,1792):surface(1125,2436)):fiveC?surface(640,1136):flat?surface(750,1334):surface(320,screenHeight,four?2:1)
 if(flat){c.scale(c.canvas.width/320,c.canvas.height/fullHeight);c.translate(0,topInset)}
 export function grad(y,h,...colors){
  const g=c.createLinearGradient(0,y,0,y+h);colors.forEach((v,i)=>g.addColorStop(i/(colors.length-1),v));return g
