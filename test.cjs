@@ -521,7 +521,7 @@ async function verify(){
  }
  const board=()=>JSON.parse(localStorage.iphone16).board
  elements.view.onpointerdown(event(47,51));clock+=700;sim.tick()
- elements.view.onpointermove(event(198,51));draw()
+ elements.view.onpointermove(event(198,51));clock+=80;sim.draw()
  elements.view.onpointerup(event(198,51));draw()
  assert.deepEqual(board().grid.slice(0,4),[1,2,0,3])
  boot('iPhone 7');tap(47,51);has('Calendar');sim.hardware('home');draw()
@@ -546,6 +546,44 @@ async function verify(){
  assert(sim.hold(118,122));draw();tap(94,97);has('Delete “Compass”?');tap(222,280)
  boot('iPhone 16');next();tap(198,224);assert(!texts.includes('Compass'));has('Voice Memos')
  boot('iPhone 6');assert(sim.hold(47,51));draw();assert(!texts.includes('×'))
- console.log('All 34 models, Home Screen editing, Maps, location, Notes drawings, finishes, 3GS Spotlight, weather, hardware, apps, gestures, messaging and persistence passed.')
+ // Sustained overlap creates a folder. A shorter drop only reorders.
+ boot('iPhone 7')
+ const group=(from,to)=>{
+  elements.view.onpointerdown(event(from,51));clock+=700;sim.tick()
+  elements.view.onpointermove(event(to,51));clock+=500;sim.tick()
+  elements.view.onpointerup(event(to,51));draw()
+ }
+ group(47,122)
+ has('Folder');has('Rename');has('Messages');has('Photos')
+ const key=board().grid[0]
+ assert.deepEqual(board().folders[key].items,[0,2])
+ tap(39,43);tap(212,43);typeText('Social');pressKey('Enter');draw();has('Social')
+ tap(280,44);has('Social')
+ group(122,47)
+ assert.deepEqual(board().folders[key].items,[0,2,3])
+ boot('iPhone 7');has('Social');tap(47,51);has('Camera')
+ assert(sim.hold(40,121));draw()
+ sim.swipe({x:40,y:121},{x:121,y:121},true);draw()
+ assert.deepEqual(board().folders[key].items,[2,0,3])
+ for(const id of [2,0,3]){
+  assert(sim.hold(40,121));draw()
+  sim.swipe({x:40,y:121},{x:157,y:521},true);draw()
+  assert.equal(board().grid[0],id)
+  if(id!==3){tap(47+75*board().grid.indexOf(key),51);has('Social')}
+ }
+ boot('iPhone 7');assert(!texts.includes('Social'))
+ assert(!board().folders[key]);assert(!board().grid.includes(key))
+ // Old saves must keep the original folder order and omit removed apps.
+ const legacy=JSON.parse(localStorage.iphone16)
+ legacy.board.folder=[20,19,16];delete legacy.board.folders
+ localStorage.iphone16=JSON.stringify(legacy)
+ boot('iPhone 7');group(47,122)
+ assert.deepEqual(board().folders[21].items,[20,19,16])
+ boot('iPhone 3GS')
+ assert(sim.hold(39,58));draw()
+ const origin={x:39,y:58},destination={x:119,y:58}
+ sim.swipe(origin,destination,false);draw();sim.swipe(origin,destination,true);draw()
+ assert.deepEqual(JSON.parse(localStorage.iphone09).board.grid.slice(0,2),[1,0])
+ console.log('All 34 models, Home Screen editing and folders, Maps, location, Notes drawings, finishes, 3GS Spotlight, weather, hardware, apps, gestures, messaging and persistence passed.')
 }
 verify().then(()=>process.exit(),err=>{console.error(err);process.exit(1)})

@@ -1,4 +1,4 @@
-import {loadHome,canRemove,reposition,startIndex,firstPage} from './homescreen'
+import {groupApps,removeFromHome,loadHome,canRemove,reposition,startIndex,firstPage} from './homescreen'
 import {createSketch} from './sketch'
 import {createMaps} from './maps'
 const {walls,sounds}=globalThis.iphoneMedia??{walls:{},sounds:{}}
@@ -18,8 +18,8 @@ let data={}
 try{data=JSON.parse(localStorage[storageKey]||'{}')}catch{}
 let installed=year===2007?[]:(data.installed||[]).filter(id=>catalog.includes(id))
 const board=loadHome(data.board,installed)
-const {grid,tray,removed}=board
-const availableApps=()=>[...grid,...tray,...board.folder]
+const {grid,tray,removed,folders}=board
+const availableApps=()=>[...grid,...tray].flatMap(id=>folders[id]?.items??[id])
 let threads=data.threads||names.map((n,i)=>[{body:['Hey! How’s the new iPhone?','Want to take photos this weekend?','Pizza tonight?'][i]}]),unread=data.unread||[0,0,0],notes=data.notes||[],pending=data.pending||[]
 let reminders=data.reminders||[],dismissed=data.dismissed||[],best=data.best||0,rounds=data.rounds||0
 const quiet={manual:false,scheduled:false,from:1320,to:420,...data.quiet}
@@ -135,7 +135,7 @@ function edit(v=''){
  input=v;caps=!input;numeric=false;focus=true;refresh=true
 }
 function changeText(v){
- input=v.slice(0,500)
+ input=app===21?Array.from(v.replace(/[\r\n]/g,' ')).slice(0,24).join(''):v.slice(0,500)
  if(app===10){
   if(typeof notes[page-1]==='string')notes[page-1]=input
   else notes[page-1].text=input
@@ -152,6 +152,10 @@ export function mapZoom(point,amount){
  return point.id==='screen'&&mapsActive()&&maps.scale(point.x,point.y,amount)
 }
 function submit(){
+ if(app===21){
+  folders[page].name=input.trim()||folderName(page)
+  blur();save();return
+ }
  if(app===6){maps.submit(input);return}
  if(app===siriId)askSiri()
  else if(app===26&&page)saveReminder()
@@ -181,6 +185,7 @@ function settlePage(next){
  pageShift=reduceMotion?0:settleFrom
 }
 function open(i,p=0){
+ if(folders[i]){p=i;i=21;folderPage=0}
  if(removed.includes(i)){notify('Restore '+apps[i]+' in the App Store');return}
  if(app===10){drawing=false;sketch=null}
  if(app===6)maps.cancel()
@@ -240,7 +245,7 @@ function target(x,y,w,h,fn,tileId){targets.push({x,y,w,h,fn,tileId})}
 function at(x,y){return targets.findLast(b=>x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h)}
 export function hold(x,y){
  if(mapsActive()&&!at(x,y))return maps.drop(x,y)
- if(ringing||controls||center||(app>=0&&app!==21)||locked||shutdown||sleep||deleting!==null||at(x,y)?.tileId===undefined)return false
+ if(ringing||controls||center||focus||(app>=0&&app!==21)||locked||shutdown||sleep||deleting!==null||at(x,y)?.tileId===undefined)return false
  editing=refresh=true
  return true
 }
@@ -255,6 +260,10 @@ export function action(x,y){
 export function swipe(start,end,done){
  if(ringing||sleep||deleting!==null)return
  if(editing&&moveIcon(start,end,done))return
+ if(app===21&&!focus&&done&&Math.abs(end.x-start.x)>45){
+  folderPage=Math.max(0,Math.min(Math.ceil(folders[page].items.length/folderSize)-1,folderPage+Math.sign(start.x-end.x)))
+  refresh=true;return
+ }
  if(notch&&!shutdown){
   if(end.y!==undefined)start.edgeY=end.y
   const dy=(start.edgeY??start.y)-start.y
@@ -386,29 +395,108 @@ function moveIcon(start,end,done){
   return true
  }
  const {x,y}=end
- const dir=app===21?0:x<17?-1:x>303?1:0
+ if(app===21)return moveFolderItem(id,x,y,done)
+ const dir=x<17?-1:x>303?1:0
  const edgeTime=lift?.dir===dir?lift.edgeTime:performance.now()
- const preview={grid:[...grid],tray:[...tray],folder:[...board.folder]}
- let area,index
- if(app===21){
-  area='folder';index=Math.floor(x/80)
- }else if(y>=screenHeight-(flat?82:91)){
+ const preview={grid:[...grid],tray:[...tray]}
+ let area,index,cx,cy
+ if(y>=screenHeight-(flat?82:91)){
   area='tray'
   const count=Math.min(4,tray.length+Number(!tray.includes(id)))
   index=Math.floor((x-160)/(flat?75:80)+count/2)
   index=Math.max(0,Math.min(count-1,index))
+  cx=160+(index-(tray.length-1)/2)*(flat?75:80)
+  cy=screenHeight-(notch?36:flat?49:55)
  }else{
   area='grid'
   const row=Math.round((y-(notch?61:flat?51:58))/(notch?82:flat?75:84))-(widgets&&!springPage?2:0)
   const col=Math.min(3,Math.max(0,Math.floor((x-(flat?10:0))/(flat?75:80))))
+  cx=(flat?47:39)+col*(flat?75:80)
+  cy=(notch?61:flat?51:58)+Math.max(0,row+(widgets&&!springPage?2:0))*(notch?82:flat?75:84)
+  if(row<0)cy=-100
   index=startIndex(springPage)+Math.max(0,Math.min((springPage?slots:firstPage)-1,row*4+col))
  }
- reposition(preview,id,area,index)
- lift={id,x,y,dir,edgeTime,preview}
+ // Use the original slot for hover detection, even while the preview shifts.
+ const candidate=board[area][index]
+ const over=four&&!dir&&!folders[id]&&candidate!==undefined&&candidate!==id&&
+  Math.hypot(cx-x,cy-y)<21&&(!folders[candidate]||flat||folders[candidate].items.length<(five?16:12))
+ const hover=over?candidate:undefined
+ const since=lift?.hover===hover?lift?.since:performance.now()
+ const grouping=over&&performance.now()-since>=400
+ if(!over)reposition(preview,id,area,index)
+ lift={id,x,y,dir,edgeTime,preview,hover,since,grouping}
  refresh=true
  if(done){
-  reposition(board,id,area,index)
+  if(grouping){
+   const created=!folders[hover]
+   const key=groupApps(board,id,hover)
+   if(created)open(key)
+  }else reposition(board,id,area,index)
   springPage=Math.min(springPage,pageCount()-1)
+  cancelLift();save()
+ }
+ return true
+}
+const folderSize=12
+let folderPage=0
+const folderName=id=>folders[id]?.name||apps[id]||'Folder'
+function homeIcon(id,x,y){
+ const folder=folders[id]
+ if(!folder)return icon(id,x,y,now)
+ box(x,y,57,57,flat?'#d6dfedde':'#28292b',11)
+ if(!flat)box(x+2,y+2,53,53,grad(y,53,'#36383e','#686b71'),9)
+ folder.items.slice(0,9).forEach((item,n)=>{
+  c.save();c.translate(x+5+n%3*16,y+5+Math.floor(n/3)*16)
+  c.scale(.245,.245);icon(item,0,0,now);c.restore()
+ })
+}
+function folderView(){
+ const folder=folders[page]
+ const count=Math.ceil(folder.items.length/folderSize)
+ folderPage=Math.min(folderPage,count-1)
+ const first=folderPage*folderSize
+ box(0,20,320,bodyHeight,flat?grad(20,bodyHeight,'#536987','#233047'):grad(20,bodyHeight,'#48494d','#191a1c'))
+ if(focus){
+  bar('',null,null,'Done',submit)
+  box(12,25,220,35,'#fff',9)
+  txt(input+'|',21,43,17,'#222',500,'left',175)
+  txt('×',214,43,21,'#707782')
+  target(192,22,42,42,()=>edit())
+  return
+ }
+ const rename=()=>{stopEditing();edit(folderName(page))}
+ bar(folderName(page),flat?null:'Rename',rename,'Done',()=>open(-1))
+ if(flat){txt('Rename',38,42,15,'#007aff',400);target(0,20,80,45,rename)}
+ target(80,20,160,45,rename)
+ const items=lift?.items??folder.items
+ items.slice(first,first+folderSize).forEach((id,j)=>tile(id,11+80*(j%4),94+84*Math.floor(j/4)))
+ if(count>1){
+  for(let n=0;n<count;n++){
+   const x=160+(n-(count-1)/2)*36
+   dot(x,365,4,n===folderPage?'white':'#fff6')
+   target(x-18,345,36,40,()=>folderPage=n)
+  }
+ }
+ if(editing){
+  box(12,screenHeight-74,296,56,lift?.out?'#007aff':'#ffffff25',13)
+  txt('Drag here to move to Home Screen',160,screenHeight-46,15)
+ }else target(0,389,320,screenHeight-389,()=>open(-1))
+}
+function moveFolderItem(id,x,y,done){
+ const items=[...folders[page].items]
+ const out=y>=screenHeight-85
+ const index=folderPage*folderSize+Math.max(0,Math.min(11,Math.floor((y-81)/84)*4+Math.floor(x/80)))
+ items.splice(items.indexOf(id),1)
+ if(!out)items.splice(index,0,id)
+ lift={id,x,y,items,out}
+ refresh=true
+ if(done){
+  if(out){
+   removeFromHome(board,id,page)
+   grid.splice(startIndex(springPage),0,id)
+   open(-1)
+   editing=true
+  }else folders[page].items=items
   cancelLift();save()
  }
  return true
@@ -416,9 +504,20 @@ function moveIcon(start,end,done){
 function drawLift(){
  if(!lift)return
  const {x,y,id}=lift
- c.save();c.translate(x,y);c.scale(1.12,1.12)
+ if(lift.grouping){
+  const label=folders[lift.hover]?'Add to '+folderName(lift.hover):'Create Folder'
+  const left=Math.max(4,Math.min(180,x-68)),top=y<87?y+41:y-67
+  box(left,top,136,26,'#14141bea',12)
+  txt(label,left+68,top+13,13,'white',500,'center',120)
+ }
+ c.save();c.translate(x,y)
+ if(lift.hover!==undefined){
+  c.globalAlpha=.8
+  if(lift.grouping){c.translate(12,12);c.scale(.62,.62)}
+  else{c.translate(0,-14);c.scale(.95,.95)}
+ }else c.scale(1.12,1.12)
  c.shadowColor='#0008';c.shadowBlur=8;c.shadowOffsetY=4
- icon(id,-28,-28,now);c.restore()
+ homeIcon(id,-28,-28);c.restore()
 }
 function dockX(j){return (flat?22:11)+(j+(4-(lift?.preview??board).tray.length)/2)*(flat?75:80)}
 function dockTiles(y){(lift?.preview??board).tray.forEach((id,j)=>tile(id,dockX(j),y))}
@@ -433,12 +532,8 @@ function deleteDialog(){
  const confirm=()=>{
   if(installed.includes(id))installed=installed.filter(item=>item!==id)
   else removed.push(id)
-  const removeIcon=value=>{
-   const list=[grid,tray,board.folder].find(items=>items.includes(value))
-   list.splice(list.indexOf(value),1)
-  }
-  removeIcon(id)
-  if(app===21&&!board.folder.length){removeIcon(21);open(-1)}
+  removeFromHome(board,id,app===21?page:undefined)
+  if(app===21&&!folders[page])open(-1)
   if(id===15)playing=false
   if(id===23)roll=5
   if(id===24)degrees=20
@@ -465,29 +560,32 @@ function deleteDialog(){
 function pageCount(){return 1+Math.ceil(Math.max(0,grid.length-firstPage)/slots)}
 function tile(i,x,y){
  if(lift?.id===i)return
+ if(lift?.hover===i){
+  box(x-7,y-7,flat?65:71,flat?65:71,lift.grouping?'#ffffffcc':'#ffffff44',16)
+ }
  if(editing){
   c.save();c.translate(x+28,y+28)
   c.rotate(.045*Math.sin(Date.now()/65+i*2));c.translate(-x-28,-y-28)
  }
  if(flat){
-  c.save();c.translate(x,y);c.scale(.9,.9);icon(i,0,0,now);c.restore()
+  c.save();c.translate(x,y);c.scale(.9,.9);homeIcon(i,0,0);c.restore()
   if(!(recent&&y>=screenHeight-80)){
    c.save()
    if(recent){c.shadowColor='#000a';c.shadowBlur=4;c.shadowOffsetY=1}
-   txt(apps[i],x+25.5,y+60,10.7,'white',400,'center',74)
+   txt(folderName(i),x+25.5,y+60,10.7,'white',400,'center',74)
    c.restore()
   }
  }else{
- icon(i,x,y,now)
+ homeIcon(i,x,y)
  c.shadowColor='#000';c.shadowBlur=four?2:1;c.shadowOffsetY=four?2:1
- txt(apps[i],x+28.5,y+68,13,'white',700,'center',78);c.shadowBlur=c.shadowOffsetY=0
+ txt(folderName(i),x+28.5,y+68,13,'white',700,'center',78);c.shadowBlur=c.shadowOffsetY=0
  }
  const overdue=i===26?reminders.filter(r=>!r.done&&r.due&&r.due<=Date.now()).length:0
  if(overdue){dot(x+54,y+4,12,'white');dot(x+54,y+4,10,'red');txt(overdue,x+54,y+5,13)}
  if(!i&&unread.some(Boolean)){dot(x+54,y+4,12,'white');dot(x+54,y+4,10,'red');txt(unread.reduce((a,b)=>a+b),x+54,y+5,13)}
  if(editing){
   c.restore()
-  target(x-9,y-6,76,flat?74:81,()=>{if(i===21)open(i)},i)
+  target(x-9,y-6,76,flat?74:81,()=>{if(folders[i])open(i)},i)
   if(installed.includes(i)||canRemove(i)){
    dot(x+3,y+3,13,'white');dot(x+3,y+3,11,'#16171b')
    txt(widgets?'−':'×',x+3,y+3,20)
@@ -588,7 +686,7 @@ function home(){
   box(0,422+extra,320,58,grad(422+extra,58,'#ffffffb0','#9ea7adaa','#383c43ee'))
   box(0,422+extra,320,1,'#fff9')
   c.save();c.globalAlpha=.29;c.translate(0,455+extra);c.scale(1,-.65)
-  ;(lift?.preview??board).tray.forEach((id,j)=>{if(lift?.id!==id)icon(id,dockX(j),-57,now)})
+  ;(lift?.preview??board).tray.forEach((id,j)=>{if(lift?.id!==id)homeIcon(id,dockX(j),-57)})
   c.restore()
   box(0,455+extra,320,25,grad(455+extra,25,'#30374200','#303742eb'))
  }else if(year===2009){
@@ -666,7 +764,7 @@ function keyboard(){
  key(278,378,39,'⌫',erase,false)
  key(3,431,72,numeric?'ABC':'123',()=>numeric=!numeric,false)
  key(81,431,155,'space',()=>append(' '))
- key(242,431,75,app===0?'Send':app===6?'Search':app===14?'Go':app===10?'return':app===26?'Done':'Ask',submit,false)
+ key(242,431,75,app===0?'Send':app===6?'Search':app===14?'Go':app===10?'return':app===26||app===21?'Done':'Ask',submit,false)
 }
 function conversation(i){caps=true;numeric=false;chat=i;unread[i]=0;save();offset=velocity=0;edit()}
 function messages(){
@@ -1643,10 +1741,7 @@ function extraApp(){
  btn(235,409,65,43,'+45°',()=>heading=(heading+45)%360)
  txt('Demo heading',160,430,14);break
  case 20:voiceMemos();break
- case 21:
- box(0,20,320,bodyHeight,flat?'#778599':grad(20,bodyHeight,'#48494d','#191a1c'))
- bar(apps[21],null,null,'Done',()=>open(-1))
- ;(lift?.preview??board).folder.forEach((id,j)=>tile(id,11+80*j,94));break
+ case 21:folderView();break
  case 22:
  box(0,20,320,bodyHeight,page?'white':'#17191e')
  btn(85,372,150,56,page?'Turn Off':'Turn On',()=>page=1-page,page?red:green);break
@@ -1687,6 +1782,7 @@ function lock(){
 }
 export function draw(drag){
  const t=Date.now(),frame=performance.now(),a=Math.min(1,(frame-animation)/245)
+ if(lift?.hover!==undefined&&!lift.grouping&&frame-lift.since>=400)moveIcon(null,lift,false)
  if(lift?.dir&&frame-lift.edgeTime>430){
   const next=springPage+lift.dir
   if(next>=0&&next<pageCount()){
