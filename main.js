@@ -1,5 +1,5 @@
 import {colorPicker} from './finishes'
-import {models,panel,gen,mini,pro,single,actionButton,capture,model,year,recent,seven,notch,eleven,topInset,fullHeight,body as dimensions,flat,five,screenHeight,four,ios5,curved,capacity,serial} from './models'
+import {fiveC,models,panel,gen,mini,pro,single,actionButton,capture,model,year,recent,seven,notch,eleven,topInset,fullHeight,body as dimensions,flat,five,screenHeight,four,ios5,curved,capacity,serial} from './models'
 import * as T from 'three'
 import {surface,c} from './display'
 import {draw,action,hold,swipe,hardware,unlockAudio,toggleAudio,typing} from './os'
@@ -46,7 +46,7 @@ function loft(profiles,mat){
 }
 const [width,height,depth]=dimensions||[67,138.1,6.9]
 const edge=width/2, end=height/2, mid=5.56-depth/2
-const back=recent?5.56-depth:flat?-1.34:five?-2.04:four?-3.75:curved?-6.7:-5.8
+const back=recent?5.56-depth:flat?-1.34:fiveC?5.56-depth:five?-2.04:four?-3.75:curved?-6.7:-5.8
 const squared=gen>=12
 const panelW=panel?panel[0]*25.4/(mini?476:gen===11?458:460):eleven?64.6:62.4
 const panelH=panel?panelW*panel[1]/panel[0]:eleven?139.8:135.1
@@ -160,6 +160,11 @@ const plastic=new T.MeshStandardMaterial({color:0x191a20,roughness:.17})
     band.side=T.DoubleSide;mesh(g,band)
    }
   }
+ }else if(fiveC){
+  const shell=new T.MeshPhysicalMaterial({color:0x43b9e9,roughness:.22,clearcoat:.65,envMap:environment,envMapIntensity:.65})
+  loft([[53.2,118.4,7,back],[56.8,122,8.8,back+.7],[59.2,124.4,10,back+3],[59.2,124.4,10,4.5],[57,122.2,8.7,5.56]],shell)
+  cap(53.2,118.4,7,back,shell,true)
+  painters.push(({color})=>{shell.color.set(color);silver.color.set(color);silver.metalness=0;silver.roughness=.25})
  }else if(five){
   const slate=steel.clone()
   Object.assign(slate,{name:'Slate aluminum',roughness:.39,metalness:.82})
@@ -421,14 +426,16 @@ if(recent){
  mesh(new T.CircleGeometry(.45,24),dark,33.7,3,2.1).rotation.y=Math.PI/2
 }else{
 key(16,five?61.72:57.37,five?1.8:1,10,2.9,four?silver:chrome,'power')
-if(four){
+if(fiveC){
+ for(const [id,y] of [['up',32],['down',21]])key(-29.55,y,1,8,2.7,silver,id,true)
+}else if(four){
  for(let y of [21,32]){
   key(-29.3,y,1,5,5,silver,'volume',true)
   mesh(new T.BoxGeometry(.03,.32,2.6),dark,-30.03,y,1).name='volume'
   if(y===32)mesh(new T.BoxGeometry(.03,2.6,.32),dark,-30.03,y,1).name='volume'
  }
  // Insulating breaks in the GSM frame and a recessed micro-SIM tray.
- for(let x of [-29.3,29.3])mesh(new T.BoxGeometry(.04,1.15,five?6.24:7.04),dark,x,five?-48:-35,five?1.7:.8)
+ for(let x of (fiveC?[]:[-29.3,29.3]))mesh(new T.BoxGeometry(.04,1.15,five?6.24:7.04),dark,x,five?-48:-35,five?1.7:.8)
  if(ios5){
   for(let x of [-29.3,29.3])mesh(new T.BoxGeometry(.04,1.15,five?6.24:7.04),dark,x,48,five?1.7:.8)
  }else mesh(new T.BoxGeometry(1.15,.04,7.04),dark,-11,57.6,.8)
@@ -462,7 +469,7 @@ for(let j of [-1,1])for(let i=0;i<9;i++)for(let k=-1;k<=1;k++)circle(j*(13.5+i),
 }
 let zoom=1,panX=0,panY=0,target=null,dirty=true,drag=null,pointers=new Map(),distance
 colorPicker($('finishes'),(name,color)=>{
- const light=four&&!notch&&(name==='White'||name==='White & Silver'||['Silver','Gold','Rose Gold'].includes(name)||seven&&name==='(PRODUCT)RED')&&!model.includes(' SE')
+ const light=!fiveC&&four&&!notch&&(name==='White'||name==='White & Silver'||['Silver','Gold','Rose Gold'].includes(name)||seven&&name==='(PRODUCT)RED')&&!model.includes(' SE')
  for(const paint of painters)paint({light,color,name})
  dirty=true
 })
