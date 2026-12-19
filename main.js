@@ -2,7 +2,7 @@ import {colorPicker} from './finishes'
 import {fiveC,models,panel,gen,mini,pro,single,actionButton,capture,model,year,recent,seven,notch,eleven,topInset,fullHeight,body as dimensions,flat,five,screenHeight,four,ios5,curved,capacity,serial} from './models'
 import * as T from 'three'
 import {surface,c} from './display'
-import {draw,action,hold,swipe,hardware,unlockAudio,toggleAudio,typing} from './os'
+import {mapZoom,draw,action,hold,swipe,hardware,unlockAudio,toggleAudio,typing} from './os'
 const $=id=>document.getElementById(id),view=$('view'),scene=new T.Scene(),camera=new T.PerspectiveCamera(26,1,1,900)
 $('model').innerHTML=models.map(([name])=>'<option>'+name+'</option>').join('')
 $('model').value=model
@@ -508,17 +508,34 @@ function hit(e){
 }
 function pinch(){let [a,b]=pointers.values();return Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)}
 view.oncontextmenu=e=>e.preventDefault()
-view.onwheel=e=>{e.preventDefault();scale(zoom*Math.exp(-e.deltaY*.0015))}
+let mapAnchor
+view.onwheel=e=>{
+ e.preventDefault()
+ if(!mapZoom(hit(e),-e.deltaY*.004))scale(zoom*Math.exp(-e.deltaY*.0015))
+}
 view.onpointerdown=e=>{
  e.preventDefault();
  unlockAudio();pointers.set(e.pointerId,e);view.setPointerCapture(e.pointerId)
- if(pointers.size>1){distance=pinch();cancelDrag();return}
+ if(pointers.size>1){
+  distance=pinch()
+  const [a,b]=pointers.values()
+  const p=hit({clientX:(a.clientX+b.clientX)/2,clientY:(a.clientY+b.clientY)/2})
+  mapAnchor=drag?.id==='screen'&&hit(e).id==='screen'&&mapZoom(p,0)?p:null
+  cancelDrag();return
+ }
  drag={...hit(e),start:e,last:e,time:performance.now(),pan:e.button!==0}
 }
 view.onpointermove=e=>{
  if(!pointers.has(e.pointerId)){view.style.cursor=hit(e).id?'pointer':'grab';return}
  pointers.set(e.pointerId,e)
- if(pointers.size===2){let d=pinch();scale(zoom*d/distance);distance=d;return}
+ if(pointers.size===2){
+  const d=pinch()
+  if(d&&distance){
+   if(mapAnchor)mapZoom(mapAnchor,Math.log2(d/distance))
+   else scale(zoom*d/distance)
+  }
+  distance=d;return
+ }
  if(!drag)return
  let dx=e.clientX-drag.last.clientX,dy=e.clientY-drag.last.clientY
  if(Math.hypot(e.clientX-drag.start.clientX,e.clientY-drag.start.clientY)>4)drag.moved=true
@@ -540,7 +557,7 @@ view.onpointerup=e=>{
  drag=null
 }
 function cancelDrag(){
- if(drag?.id==='screen'&&drag.moved&&!drag.pan)swipe(drag,{x:drag.x,y:drag.oy??drag.y},true)
+ if(drag?.id==='screen'&&drag.moved&&!drag.pan&&drag.mapX===undefined)swipe(drag,{x:drag.x,y:drag.oy??drag.y},true)
  drag=null
 }
 view.onpointercancel=e=>{pointers.delete(e.pointerId);cancelDrag()}

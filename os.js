@@ -1,3 +1,4 @@
+import {createMaps} from './maps'
 const {walls,sounds}=globalThis.iphoneMedia??{walls:{},sounds:{}}
 import {wallpaper,status8} from './ios8'
 import {parseReminder} from './ios5'
@@ -133,7 +134,15 @@ function changeText(v){
  sound(flat?'Tock':'vTock',()=>tone(1000,.023));refresh=true
 }
 function erase(){changeText(Array.from(input).slice(0,-1).join(''));caps=!input}
+const maps=createMaps({target,edit,blur,refresh:()=>refresh=true})
+function mapsActive(){
+ return app===6&&!locked&&!shutdown&&!controls&&!center&&!ringing&&!sleep
+}
+export function mapZoom(point,amount){
+ return point.id==='screen'&&mapsActive()&&maps.scale(point.x,point.y,amount)
+}
 function submit(){
+ if(app===6){maps.submit(input);return}
  if(app===siriId)askSiri()
  else if(app===26&&page)saveReminder()
  else if(app===0)send()
@@ -162,6 +171,7 @@ function settlePage(next){
  pageShift=reduceMotion?0:settleFrom
 }
 function open(i,p=0){
+ if(app===6)maps.cancel()
  stopPreview()
  const transition=!reduceMotion&&!locked&&!center&&!controls&&((app<0)!==(i<0))
  animation=transition?performance.now():-Infinity
@@ -216,6 +226,7 @@ export function hardware(id,long=false){
 function target(x,y,w,h,fn,tileId){targets.push({x,y,w,h,fn,tileId})}
 function at(x,y){return targets.findLast(b=>x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h)}
 export function hold(x,y){
+ if(mapsActive()&&!at(x,y))return maps.drop(x,y)
  if(ringing||controls||center||app>=0||locked||shutdown||sleep||editing||!installed.length||at(x,y)?.tileId===undefined)return false
  editing=refresh=true
  return true
@@ -224,6 +235,7 @@ export function action(x,y){
  if(sleep){if(notch&&!powerOff){sleep=false;refresh=true}return}
  const b=at(x,y)
  if(b){b.fn();refresh=true;return}
+ if(mapsActive()&&maps.canPan(y))maps.tap(x,y)
  if(focus)blur()
 }
 export function swipe(start,end,done){
@@ -258,6 +270,13 @@ export function swipe(start,end,done){
    if(center&&dy< -40)center=false
    else if(!center&&dy>40){center=true;centerPage=0;banner='';blur();stopVoice()}
    refresh=true
+  }
+  return
+ }
+ if(mapsActive()&&maps.canPan(start.y)){
+  if(end.x!==undefined&&end.y!==undefined){
+   maps.pan(end.x-(start.mapX??start.x),end.y-(start.mapY??start.y))
+   start.mapX=end.x;start.mapY=end.y
   }
   return
  }
@@ -561,7 +580,7 @@ function keyboard(){
  key(278,378,39,'⌫',erase,false)
  key(3,431,72,numeric?'ABC':'123',()=>numeric=!numeric,false)
  key(81,431,155,'space',()=>append(' '))
- key(242,431,75,app===0?'Send':app===14?'Go':app===10?'return':app===26?'Done':'Ask',submit,false)
+ key(242,431,75,app===0?'Send':app===6?'Search':app===14?'Go':app===10?'return':app===26?'Done':'Ask',submit,false)
 }
 function conversation(i){caps=true;numeric=false;chat=i;unread[i]=0;save();offset=velocity=0;edit()}
 function messages(){
@@ -908,12 +927,7 @@ function other(){
  box(0,230,320,250+extra,grad(230,250+extra,'#244b7a','#001024'));txt(['Apple','Google','Yahoo!'][stock]+' · '+year+' demo',160,258)
  for(let j=0;j<9;j++)box(0,288+j*21,320,1,'#fff3')
  let p='M0 412';for(let x=0;x<=320;x+=4)p+='L'+x+' '+(407+Math.sin(x*.08+stock)*21+Math.cos(x*41)*10-x*(.26-stock*.14));line(p,'#8bd9ff',2);break
- case 6:
- bar('Maps','−',()=>page=Math.max(-2,page-1),'+',()=>page=Math.min(4,page+1))
- box(0,65,320,415+extra,'#ece5d4');c.save();c.beginPath();c.rect(0,65,320,415+extra);c.clip();c.translate(160,260);c.scale(1.2**page,1.2**page);c.rotate(.44)
- for(let j=-500;j<=500;j+=35){box(-500,j,1000,5,'white');box(j,-500,5,1000,'white')}
- path('M-480 -500H-190L-115 -60L-46 100L-130 500H-480','#94ccea');line('M90 -500L45 -100L80 200L30 500','#efb749',9)
- c.restore();txt('Seattle',160,283,22,'#505154');txt('📍',160,241,35);break
+ case 6:maps.draw(input,focus);break
  case 7:weatherApp();break
  case 11:
  if(page===5)return chooseTone(false)

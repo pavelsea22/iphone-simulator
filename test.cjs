@@ -23,7 +23,7 @@ global.document={
 }
 const main=fs.readFileSync('main.js','utf8').replace(/const renderer=.*/, 'const renderer={setSize:noop,setPixelRatio:noop,render(){scene.updateMatrixWorld();camera.updateMatrixWorld()}}')
 const bin=fs.existsSync('node_modules/.bin/esbuild')?'node_modules/.bin/esbuild':'node_modules/@esbuild/darwin-arm64/bin/esbuild'
-const script=cp.execFileSync(bin,['--bundle','--platform=node','--external:three','--format=cjs'],{maxBuffer:5000000,input:"import {weather} from './weather';import {palette} from './finishes';import {widgets} from './models';import {dnd} from './os';import {reply} from './replies';import {icon,apps} from './display';"+main+'\nglobalThis.simulator={weather,palette,models,panel,notch,widgets,gen,unlockAudio,dnd,typing,icon,apps,reply,hit,draw,action,hardware,swipe,camera,phone,tick}'}).toString()
+const script=cp.execFileSync(bin,['--bundle','--platform=node','--external:three','--format=cjs'],{maxBuffer:5000000,input:"import {weather} from './weather';import {palette} from './finishes';import {widgets} from './models';import {dnd} from './os';import {reply} from './replies';import {icon,apps} from './display';"+main+'\nglobalThis.simulator={mapZoom,hold,weather,palette,models,panel,notch,widgets,gen,unlockAudio,dnd,typing,icon,apps,reply,hit,draw,action,hardware,swipe,camera,phone,tick}'}).toString()
 new Function('require','noop',script)(require,noop)
 let sim=global.simulator;const T=require('three')
 // Background and gloss alone produce two fills, even for a blank tile.
@@ -45,6 +45,7 @@ function draw(){texts=[];clock+=1100;sim.draw()}
 function tap(x,y){sim.action(x,y);draw()}
 function home(){sim.hardware('home');draw();assert(texts.includes('iPod')||texts.includes('Music'))}
 function launch(i){tap(39+i%4*80,i<12?58+Math.floor(i/4)*84:425);assert(!texts.includes('Calculator')||i===9)}
+global.Image=class{set src(url){assert(url.startsWith("https://tile.openstreetmap.org/"));this.onload()}}
 for(let i=0;i<16;i++){launch(i);home()}
 launch(9);tap(39,300);tap(260,350);tap(117,300);tap(260,433);assert(texts.includes('9'));home()
 assert.doesNotMatch(fs.readFileSync('shell.html','utf8'),/<(?:textarea|input)\b|contenteditable/i)
@@ -84,6 +85,10 @@ function next(){sim.swipe({x:270,y:220},{x:55,y:220},true);draw()}
 const artwork=require('./icons.json')
 global.Image=class{
  set src(url){
+  if(url.startsWith('https://tile.openstreetmap.org/')){
+   assert.equal(this.crossOrigin,'anonymous')
+   this.name=url;this.onload();return
+  }
   const data=url.split(',')[1]
   this.name=Object.keys(artwork).find(k=>artwork[k]===data)
   if(url.startsWith('data:image/webp')){
@@ -431,6 +436,36 @@ async function verify(){
  await sim.weather(2,noop).pending;draw();has('Try Again')
  global.fetch=async()=>({ok:true,json:async()=>sampleWeather})
  tap(154,281);await sim.weather(2,noop).pending;draw();has('47°')
- console.log('All 34 models, finishes, 3GS Spotlight, weather, hardware, apps, gestures, messaging and persistence passed.')
+ boot('iPhone 16')
+ tap(46,470);has('Search Maps')
+ const tiles=()=>images.filter(s=>s.startsWith('https://tile.openstreetmap.org/'))
+ const before=tiles().at(-1)
+ images=[]
+ sim.swipe({x:285,y:300},{x:11,y:300},true);draw()
+ assert.notEqual(tiles().at(-1),before)
+ assert(sim.mapZoom({id:'screen',x:140,y:234},1));draw()
+ assert(sim.hold(156,263));draw();has('Dropped Pin')
+ tap(66,558);has('Search Maps')
+ tap(110,612);has('Explore Seattle')
+ const calls=[]
+ const start=[-122.33,47.61],end=[-122.35,47.62]
+ global.fetch=async url=>{
+  calls.push(url)
+  const data=url.includes('photon.')?{features:[{properties:{name:'Seattle Center'},geometry:{type:'Point',coordinates:end}}]}:
+   {routes:[{duration:306,distance:1940,legs:[{steps:[start,end].map((location,j)=>({
+    geometry:{coordinates:[start,end]},maneuver:{location,bearing_after:30,type:j?'arrive':'depart'},distance:j?0:1940
+   }))}]}]}
+  return {ok:true,json:async()=>data}
+ }
+ typeText('Seattle Center');assert.equal(calls.length,0);pressKey('Enter')
+ await new Promise(setImmediate);draw();has('Seattle Center')
+ tap(120,130);has('Directions');tap(217,558)
+ await new Promise(setImmediate);draw();has('Steps')
+ assert.equal(calls.length,2);assert(calls[1].includes('route/v1/driving'))
+ tap(210,558);has('Next');tap(250,558);has('Arrive at destination')
+ tap(65,558);has('End Route');tap(65,558);has('Search Maps')
+ sim.hardware('home');draw();assert(!sim.mapZoom({id:'screen',x:145,y:240},1))
+ boot('iPhone 3GS');tap(194,133);has('Drop Pin');tap(230,460);has('Directions');home()
+ console.log('All 34 models, Maps, finishes, 3GS Spotlight, weather, hardware, apps, gestures, messaging and persistence passed.')
 }
 verify().then(()=>process.exit(),err=>{console.error(err);process.exit(1)})

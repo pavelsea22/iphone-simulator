@@ -12,6 +12,12 @@ Weather uses [Open-Meteo](https://open-meteo.com/) for current conditions and fi
 
 On the 3GS, swipe right from the first Home screen or tap the magnifying glass for Spotlight. Search installed apps, contacts and notes. The icons are canvas recreations based on the [iPhone OS 3 Home screen](https://en.wikipedia.org/wiki/IPhone_OS_3).
 
+### Maps
+
+Drag the map to pan and use pinch, double-tap, the wheel or the zoom controls to change scale. Hold a spot to drop a pin or use Search Maps. Set as Start moves the blue dot from its initial Seattle position. Choose another place, tap Directions and use Steps to preview the drive. The arrow returns to your starting point.
+
+Maps requires internet access. Visible tiles come from [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright). Submitted searches and the current map center go to [Photon](https://photon.komoot.io/). Directions sends the two selected points to [OSRM](https://project-osrm.org/). These public services may limit requests. Routes are previews without GPS tracking or live traffic.
+
 ### Newer devices
 
 The iPhone 7, 8 and SE use the Home button. On iPhone X and later Face ID models, tap the sleeping display to wake it, swipe up from the bottom to unlock or return Home, and hold the side button for Siri. Pull down from the upper right for Control Center or from the upper left for notifications. The H key also returns Home.
