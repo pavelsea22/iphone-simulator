@@ -1,12 +1,12 @@
 import {flatIcon} from './ios8'
 import artwork from './icons.json'
-import {year,recent,seven,notch,eleven,topInset,fullHeight,flat,five,screenHeight,four,ios5,modern,utilities} from './models'
+import {widgets,panel,year,recent,seven,notch,eleven,topInset,fullHeight,flat,five,screenHeight,four,ios5,modern,utilities} from './models'
 export function surface(w,h,s=1){
  const a=document.createElement('canvas');a.width=w*s;a.height=h*s
  const c=a.getContext('2d');c.scale(s,s);c.textBaseline='middle'
  return c
 }
-export const c=notch?(eleven?surface(828,1792):surface(1125,2436)):flat?surface(750,1334):surface(320,screenHeight,four?2:1)
+export const c=panel?surface(...panel):notch?(eleven?surface(828,1792):surface(1125,2436)):flat?surface(750,1334):surface(320,screenHeight,four?2:1)
 if(flat){c.scale(c.canvas.width/320,c.canvas.height/fullHeight);c.translate(0,topInset)}
 export function grad(y,h,...colors){
  const g=c.createLinearGradient(0,y,0,y+h);colors.forEach((v,i)=>g.addColorStop(i/(colors.length-1),v));return g
@@ -42,6 +42,7 @@ export const iconsReady=Promise.all(apps.map((name,id)=>{
  if(flat){
   // Keep the circled tools on iOS 8/10, and the later News mark on iOS 13.
   if(!recent&&id!==11||seven&&id===18)return
+  if(widgets&&id===15)return
   if(eleven&&[5,26].includes(id))return
   key='flat/'+(eleven&&id===29?'News13':name)
  }else{

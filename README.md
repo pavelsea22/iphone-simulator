@@ -6,7 +6,11 @@ Alarms are simulated and require the tab to stay active. Interact with the page 
 
 ### Newer devices
 
-The iPhone 7 and 8 use the Home button. On iPhone X and 11, tap the sleeping display to wake it, swipe up from the bottom to unlock or return Home, and hold the side button for Siri. Pull down from the upper right for Control Center or from the upper left for notifications. The H key also returns Home.
+The iPhone 7, 8 and SE use the Home button. On iPhone X and later Face ID models, tap the sleeping display to wake it, swipe up from the bottom to unlock or return Home, and hold the side button for Siri. Pull down from the upper right for Control Center or from the upper left for notifications. The H key also returns Home.
+
+The selector includes iPhone 11 Pro and Pro Max, iPhone 12 through 16 and their mini, Pro and Pro Max variants where available, both later SE models, and iPhone 16e. The newer models share simulated apps and use original gradient wallpapers. Tap Weather or Calendar widgets to open the app. From iPhone 14 onward, tap Search to find an app. Tap an active Dynamic Island to return to Music.
+
+On iPhone 15 Pro and the 16 family, the Action button toggles silent mode. On iPhone 16, 16 Pro and 16 Pro Max, press Camera Control on the lower right edge while unlocked to open Camera, then press again to take a simulated photo.
 
 The device shells use [iPhone 7](https://support.apple.com/en-gb/111943), [iPhone 8](https://support.apple.com/en-us/111976), [iPhone X](https://support.apple.com/en-bn/111864) and [iPhone 11](https://support.apple.com/en-mide/111865) specifications. The apps and camera views are local simulations. There is no biometric authentication.
 

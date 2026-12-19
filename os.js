@@ -1,11 +1,12 @@
 const {walls,sounds}=globalThis.iphoneMedia??{walls:{},sounds:{}}
 import {wallpaper,status8} from './ios8'
 import {parseReminder} from './ios5'
-import {model,version,capacity,serial,year,layout,utilities,four,ios5,five,recent,seven,notch,eleven,topInset,fullHeight,dock,flat,ios6,screenHeight,slots} from './models'
+import {deviceWallpaper} from './modern'
+import {panel,gen,pro,single,capture,island,widgets,model,version,capacity,serial,year,layout,utilities,four,ios5,five,recent,seven,notch,eleven,topInset,fullHeight,dock,flat,ios6,screenHeight,slots} from './models'
 import {c,box,txt,line,path,dot,grad,icon,iconsReady,apps,surface,fontFamily} from './display'
 import {reply,names} from './replies'
 const extra=screenHeight-480, bodyHeight=screenHeight-20
-const storageKey='iphone'+String(year).slice(-2)
+const storageKey=panel?'iphone:'+model:'iphone'+String(year).slice(-2)
 const catalog=[22,23,24,25]
 let data={}
 try{data=JSON.parse(localStorage[storageKey]||'{}')}catch{}
@@ -40,7 +41,8 @@ let app=-1,page=0,chat=-1,locked=false,sleep=false,shutdown=false,powerOff=false
 iconsReady.then(()=>{refresh=true})
 let month=new Date(),selected=month.getDate(),photo=-1,photos=[0,1,2,3,4,5],playing=false,track=0,beat=0,stopwatch=0,started=0,call=0,brightness=1,wifi=true,city=0,stock=0,calc='0',operand=0,op='',replace=false
 let background
-if(typeof Image!=='undefined'&&globalThis.iphoneMedia){
+if(panel)background=deviceWallpaper()
+else if(typeof Image!=='undefined'&&globalThis.iphoneMedia){
  const img=new Image()
  img.onload=()=>{background=img;refresh=true}
  const wallpaperID=seven?0:eleven?3:notch?2:1
@@ -184,6 +186,13 @@ export function hardware(id,long=false){
  if(controls&&id==='home'){controls=false;return}
  if(id==='power'){stopPreview();controls=false;animation=-Infinity;pageShift=velocity=0;settleTime=-Infinity}
  if(powerOff){if(id==='power'){powerOff=sleep=false;locked=true;tone(600)}return}
+ if(id==='capture'&&capture){
+  if(shutdown||ringing||locked||sleep)return
+  center=controls=false
+  if(app===3)takePhoto()
+  else open(3)
+  return
+ }
  if(recent&&!notch&&locked&&id==='home'&&!sleep&&!shutdown){locked=false;return}
  if(ios5&&id==='home'&&long&&!locked&&!sleep&&!shutdown){open(siriId);edit();return}
  if(center&&id==='home'){center=false;return}
@@ -379,14 +388,33 @@ function tile(i,x,y){
   }
  }else target(x-9,y-6,76,flat?74:81,()=>{origin=[x+28,y+28];open(i)},i)
 }
-const split=eleven?20:19
+const cities=['Seattle','San Francisco','New York'],temperatures=[73,67,81],conditions=['☀️','🌤️','🌧️']
+function homeWidgets(x,y){
+ const h=notch?126:114
+ for(const [j,id] of [7,1].entries()){
+  const left=x+22+j*150
+  box(left,y,126,h,j?'white':grad(y,h,'#1267b6','#68b4ed'),18)
+  txt(apps[id],left+63,y+h+10,10.7,'white',500)
+  if(!editing)target(left,y,126,h,()=>open(id))
+ }
+ txt(cities[city],x+34,y+19,14,'white',600,'left',102)
+ txt(temperatures[city]+'°',x+33,y+47,35,'white',400,'left')
+ txt(conditions[city],x+44,y+h-36,19)
+ txt(['Sunny','Partly Cloudy','Rain'][city],x+34,y+h-15,12,'white',600,'left')
+ txt(now.toLocaleDateString('en-US',{weekday:'long'}).toUpperCase(),x+184,y+19,10,'#f33',600,'left')
+ txt(now.getDate(),x+183,y+47,35,'#111',400,'left')
+ txt('No events today',x+184,y+h-19,11,'#777',400,'left')
+}
+const split=widgets?16:eleven?20:19
 function pages(){
  for(let p=0;p<pageCount();p++){
   const x=pageShift+(p-springPage)*320
   if(Math.abs(x)>=320)continue
   const items=flat?(p?[...layout.slice(split),...installed]:layout.slice(0,split)):
    [...layout,...installed].slice(p*slots,(p+1)*slots)
-  items.forEach((id,j)=>tile(id,x+(flat?22:11)+j%4*(flat?75:80),(notch?36:flat?26:30)+Math.floor(j/4)*(notch?82:flat?75:84)))
+  const offset=widgets&&!p?8:0
+  if(offset)homeWidgets(x,notch?36:26)
+  items.forEach((id,j)=>tile(id,x+(flat?22:11)+j%4*(flat?75:80),(notch?36:flat?26:30)+Math.floor((j+offset)/4)*(notch?82:flat?75:84)))
  }
 }
 function home(){
@@ -397,7 +425,13 @@ function home(){
   if(notch)box(8,base+9,304,76,'#fafaff57',27)
   else box(0,base,320,82,recent?'#f6f7ff61':grad(base,82,'#a29bb9ef','#85859eef'))
   dock.forEach((id,j)=>tile(id,22+j*75,base+(notch?21:recent?15:8)))
-  for(let j=0;j<2;j++){
+  if(gen>=14&&!editing&&!pageShift){
+   box(126,base-25,68,22,'#ffffff45',11)
+   line('M145 '+(base-11)+'l3 3','white',1.4)
+   c.beginPath();c.arc(142,base-14,3.4,0,Math.PI*2);c.stroke()
+   txt('Search',168,base-14,10,'white',500)
+   target(126,base-26,68,25,()=>{open(42);edit()})
+  }else for(let j=0;j<2;j++){
    dot(153+14*j,base-14,3,j===springPage?'white':'#fff6')
    target(146+j*14,base-30,14,30,()=>settlePage(j))
   }
@@ -554,23 +588,35 @@ function gallery(){
  target(x,y,75,75,()=>photo=photos.slice(-20)[j])
  })}else{landscape(photos[photo],65,415+extra);bar((photo+1)+' of '+photos.length,'Photos',()=>photo=-1,'Next',()=>photo=(photo+1)%photos.length)}
 }
+function takePhoto(){
+ photos.push(photos.length);sound('photoShutter',()=>tone(100));notify('Saved to Camera Roll')
+}
+const tele=gen===11?2:gen===12?(model.endsWith('Max')?2.5:2):gen===16||model==='iPhone 15 Pro Max'?5:3
+const lenses=single?[1,2]:pro?(gen>=14?[.5,1,2,tele]:[.5,1,tele]):gen>=15?[.5,1,2]:[.5,1]
 let lensZoom=1
 function cameraApp(){
  if(recent){
   const h=screenHeight-168
   box(0,20,320,bodyHeight,'#070708')
   c.save();box(0,57,320,h,'black');c.clip()
-  const z=lensZoom*(eleven?2:1)
+  const z=lensZoom*(eleven&&notch&&!single?2:1)
   c.translate(160,57+h/2);c.scale(z,z);c.translate(-160,-h/2)
   landscape(photos.length,0,h);c.restore()
-  if(notch){
+  if(panel&&notch){
+   lenses.forEach((zoom,j)=>{
+    const x=160+(j-(lenses.length-1)/2)*39
+    dot(x,27+h,zoom===lensZoom?17:14,'#111b')
+    txt(zoom+(zoom===lensZoom?'×':''),x,27+h,11,zoom===lensZoom?'#ffda35':'white')
+    target(x-19,h+6,38,42,()=>lensZoom=zoom)
+   })
+  }else if(notch){
    dot(160,27+h,17,'#111a');txt(lensZoom+'×',160,27+h,12,'#ffda35')
    target(134,h+3,52,46,()=>lensZoom=lensZoom===1?(eleven?.5:2):1)
   }
   txt('PHOTO',160,h+77,11,'#ffcc10')
   const y=screenHeight-46
   dot(160,y,30,'white');dot(160,y,27,'#111');dot(160,y,24,'white')
-  target(125,y-35,70,70,()=>{photos.push(photos.length);sound('photoShutter',()=>tone(100));notify('Saved to Camera Roll')})
+  target(125,y-35,70,70,takePhoto)
   c.save();c.translate(19,y-20);c.scale(.7,.7);icon(2,0,0,now);c.restore()
   target(10,y-30,60,60,()=>open(2));return
  }
@@ -827,8 +873,8 @@ function other(){
  path('M-480 -500H-190L-115 -60L-46 100L-130 500H-480','#94ccea');line('M90 -500L45 -100L80 200L30 500','#efb749',9)
  c.restore();txt('Seattle',160,283,22,'#505154');txt('📍',160,241,35);break
  case 7:
- box(0,20,320,bodyHeight,grad(20,bodyHeight,'#142d51','#4899e4','#112d54'));txt(['Seattle','San Francisco','New York'][city],160,68,28)
- txt(['☀️','🌤️','🌧️'][city],80,155,76);txt([73,67,81][city]+'°',227,154,68)
+ box(0,20,320,bodyHeight,grad(20,bodyHeight,'#142d51','#4899e4','#112d54'));txt(cities[city],160,68,28)
+ txt(conditions[city],80,155,76);txt(temperatures[city]+'°',227,154,68)
  for(let j=0;j<5;j++){let y=217+j*43;box(0,y,320,42,'#0003');txt(['MON','TUE','WED','THU','FRI'][j],50,y+22,16);txt(j%2?'☀️':'🌤️',148,y+22,24);txt((70+city+j)+'°    '+(56+j)+'°',248,y+22)}
  txt('‹     Sample forecast     ›',160,456,14);target(0,20,320,bodyHeight,()=>city=(city+1)%3);break
  case 11:
@@ -1328,6 +1374,16 @@ function extraApp(){
   })
   break
  }
+ case 42:{
+  bar('Search','Cancel',()=>open(-1))
+  box(14,76,292,37,'white',11)
+  txt(input+(focus?'|':'' )||'Search apps',25,95,17,'#222',400,'left',266)
+  target(14,76,292,37,()=>edit(input))
+  const matches=[...layout,...dock,...utilities,...installed].filter(i=>apps[i].toLowerCase().includes(input.trim().toLowerCase()))
+  matches.slice(0,5).forEach((id,i)=>row(128+i*55,apps[id],'',()=>open(id),55))
+  if(!matches.length)txt('No Results',160,180,16,'#555')
+  break
+ }
  case siriId:siri();break
  case 16:
  if(!page){
@@ -1383,8 +1439,8 @@ function lock(){
   if(!paintWall())wallpaper()
   box(0,-topInset,320,fullHeight,'#0002')
   c.save();c.translate(slider,0)
-  txt(time().split(' ')[0],160,97,69,'white',200)
-  txt(now.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'}),160,146,17,'white',400)
+  txt(time().split(' ')[0],160,gen>=14?114:97,gen>=14?78:69,'white',gen>=14?600:200)
+  txt(now.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'}),160,gen>=14?58:146,17,'white',400)
   if(recent)txt(notch?'Swipe up to open':'Press home to open',160,screenHeight-36,15,'white',500)
   else txt('›  slide to unlock',160,504,20,'white',300)
   c.restore();if(!recent)box(143,555,34,4,'#fff9',2);return
@@ -1480,7 +1536,19 @@ export function draw(drag){
  if(deleting!==null)deleteDialog()
  if(ringing)ringDialog()
  if(notch){
-  path('M70 -18Q79 -18 79 -11Q79 8 96 8H224Q241 8 241 -11Q241 -18 250 -18Z','#030305')
+  if(island){
+   const active=playing&&app!==15&&!locked&&!controls&&!center&&!ringing&&!shutdown
+   box(active?91:108,-9,active?138:104,29,'black',15)
+   dot(197,5,7,'#0a0a11');dot(197,5,4,'#101125')
+   if(active){
+    txt('♫',107,5,15,'#ff5471')
+    for(let i=0;i<5;i++){const h=5+8*Math.abs(Math.sin(beat+i));box(209+i*2.5,5-h/2,1.6,h,'#ff5471',1)}
+    target(91,-9,138,29,()=>open(15,1))
+   }
+  }else if(gen>=13){
+   path('M90 -18Q98 -18 98 -11Q98 10 115 10H205Q222 10 222 -11Q222 -18 230 -18Z','#030305')
+   dot(114,-5,5,'#161824');dot(114,-5,3,'#0a0c15')
+  }else path('M70 -18Q79 -18 79 -11Q79 8 96 8H224Q241 8 241 -11Q241 -18 250 -18Z','#030305')
   if(app>=0||locked||center||controls){
    if(!locked&&!center&&!controls)box(0,screenHeight,320,27,focus?'#cfd3d9':'#f7f7fa')
    box(103,screenHeight+15,114,4,locked||center||controls?'white':'#111',2)

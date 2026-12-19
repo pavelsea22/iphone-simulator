@@ -19,7 +19,7 @@ global.document={
 }
 const main=fs.readFileSync('main.js','utf8').replace(/const renderer=.*/, 'const renderer={setSize:noop,setPixelRatio:noop,render(){scene.updateMatrixWorld();camera.updateMatrixWorld()}}')
 const bin=fs.existsSync('node_modules/.bin/esbuild')?'node_modules/.bin/esbuild':'node_modules/@esbuild/darwin-arm64/bin/esbuild'
-const script=cp.execFileSync(bin,['--bundle','--platform=node','--external:three','--format=cjs'],{maxBuffer:5000000,input:"import {dnd} from './os';import {reply} from './replies';import {icon,apps} from './display';"+main+'\nglobalThis.simulator={unlockAudio,dnd,typing,icon,apps,reply,hit,draw,action,hardware,swipe,camera,phone,tick}'}).toString()
+const script=cp.execFileSync(bin,['--bundle','--platform=node','--external:three','--format=cjs'],{maxBuffer:5000000,input:"import {widgets} from './models';import {dnd} from './os';import {reply} from './replies';import {icon,apps} from './display';"+main+'\nglobalThis.simulator={models,panel,notch,widgets,gen,unlockAudio,dnd,typing,icon,apps,reply,hit,draw,action,hardware,swipe,camera,phone,tick}'}).toString()
 new Function('require','noop',script)(require,noop)
 let sim=global.simulator;const T=require('three')
 // Background and gloss alone produce two fills, even for a blank tile.
@@ -58,13 +58,13 @@ function boot(model){
  const panel=sim.phone.children.find(o=>o.position.z===5.59).material
  const {width,height}=panel.map.image
  const retina=['iPhone 4','iPhone 4S','iPhone 5'].includes(model)
- assert.deepEqual([width,height],model==='iPhone 11'?[828,1792]:model==='iPhone X'?[1125,2436]:/iPhone [678]/.test(model)?[750,1334]:retina?[640,model==='iPhone 5'?1136:960]:[320,480])
+ assert.deepEqual([width,height],sim.panel|| (model==='iPhone 11'?[828,1792]:model==='iPhone X'?[1125,2436]:/iPhone [678]/.test(model)?[750,1334]:retina?[640,model==='iPhone 5'?1136:960]:[320,480]))
  const shader={...T.ShaderLib.basic}
  panel.onBeforeCompile(shader)
  assert(shader.vertexShader.includes('eyeRay=-mvPosition.xyz'))
  assert(shader.fragmentShader.includes('float glare'))
  draw()
- check(0,0,5.59,'screen');if(!['iPhone X','iPhone 11'].includes(model))check(0,/iPhone [678]/.test(model)?-60.1:model==='iPhone 5'?-53.2:-45.7,5.56,'home')
+ check(0,0,5.59,'screen');if(!sim.notch)check(0,/iPhone [678S]/.test(model)?-60.1:model==='iPhone 5'?-53.2:-45.7,5.56,'home')
 }
 function has(label){assert(texts.includes(label),label+' missing in '+texts.join(' '))}
 function longPress(x,y){
@@ -349,6 +349,30 @@ for(const [model,year,version] of [['iPhone 7',2016,'10.0'],['iPhone 8',2017,'11
  goHome()
  sim.hardware('home',true);draw();has('Type a request');goHome()
 }
+assert.equal(sim.models.length,33)
+for(const [model,version] of sim.models.slice(11)){
+ boot(model)
+ const {notch,widgets,gen}=sim
+ const goHome=()=>{
+  if(notch)sim.swipe({x:160,y:664},{x:160,y:484},true)
+  else sim.hardware('home')
+  draw();has('Settings')
+ }
+ const tile=i=>tap(47+75*(i%4),(notch?61:51)+Math.floor(i/4)*(notch?82:75))
+ const capture=model.startsWith('iPhone 16')&&!model.endsWith('e')
+ assert.equal(!!sim.phone.getObjectByName('capture'),capture)
+ assert.equal(sim.phone.children.filter(o=>o.geometry.type==='CylinderGeometry').length,model.includes('Pro')?3:!notch||model.endsWith('e')?1:2)
+ has('Camera');has('App Store')
+ if(widgets){tap(77,75);has('Seattle');goHome()}
+ tile(widgets?11:3);has('PHOTO')
+ if(capture){goHome();sim.hardware('capture');draw();has('PHOTO');sim.hardware('capture');draw();has('Saved to Camera Roll')}
+ goHome();tile(widgets?23:19);assert(texts.some(t=>t.startsWith(version)));goHome()
+ if(gen>=14){tap(160,552);has('Search');typeText('camera');draw();has('Camera');tap(68,147);has('PHOTO');goHome()}
+ next();has('Shortcuts');has('Calculator')
+ sim.hardware('home');draw()
+ sim.hardware('power');draw();sim.hardware('power');draw()
+ has(notch?'Swipe up to open':'Press home to open');goHome()
+}
 let thread=[]
 function say(body){
  thread.push({mine:true,body})
@@ -363,5 +387,5 @@ assert.match(say('When?'),/tomorrow at 4 pm/)
 assert.match(say('Do you remember my name?'),/Casey/)
 say('Cancel it')
 assert.doesNotMatch(say('Remind me'),/coffee|Maple Park/i)
-console.log('All eleven models, iOS 8 Home screen, Control Center, Do Not Disturb, Passbook, Siri, Notification Center, Reminders, Game Center, hardware, original apps, Utilities, downloads, deletion, reinstall, persistence and messaging passed.')
+console.log('All 33 models, iOS 8 Home screen, Control Center, Do Not Disturb, Passbook, Siri, Notification Center, Reminders, Game Center, hardware, original apps, Utilities, downloads, deletion, reinstall, persistence and messaging passed.')
 process.exit()

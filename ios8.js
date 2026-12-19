@@ -1,7 +1,7 @@
 // The simulator uses 320-wide input coordinates. Render at the native
 // 750 × 1334 resolution and keep the same hit coordinates as older apps.
 import {c,box,grad,txt,dot,line,path,surface} from './display'
-import {utilities,recent,seven,eleven} from './models'
+import {widgets,utilities,recent,seven,eleven} from './models'
 
 const white='#fff',black='#111',blue='#007aff'
 const green=['#76fa72','#0bce34'],sky=['#19cafa','#126ef5']
@@ -12,7 +12,7 @@ const backgrounds=[
  ['#ffbb28','#ff7800'],white,green,['#ffdc42','#ffb216'],['#e55cf9','#8a2acb']
 ]
 if(recent){
- backgrounds[15]=white
+ backgrounds[15]=widgets?['#fc6071','#f52241']:white
  backgrounds[29]=white
  backgrounds[30]='#26272a'
  backgrounds[16]='#cdcfd3'
@@ -88,7 +88,7 @@ export function flatIcon(id,x,y,date){
   dot(28.5,28.5,25,id===14?grad(4,49,'#04d9ff','#095fff'):black)
   ticks(64,24,j=>j%2?2:4,.65,white)
   path('M44 12L25 25L32 32Z','#ff382b');path('M13 45L25 25L32 32Z',white);break
- case 15:note(recent?grad(10,35,'#fa3352','#a256db','#4389f9'):white);break
+ case 15:note(recent&&!widgets?grad(10,35,'#fa3352','#a256db','#4389f9'):white);break
  case 16:
   dot(27,23,10,'#888');box(10,34,34,15,'#888',8)
   ;['#ff4841','#ffba24','#38d479',blue].forEach((v,j)=>box(50,j*14,7,14,v));break

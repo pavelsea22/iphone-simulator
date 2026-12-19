@@ -12,16 +12,50 @@ export const models=[
  ['iPhone X','iOS 11.1',64,'A1865',[0,1,2,3,7,8,6,28,30,10,26,5,29,17,18,31,36,32,11,33,9,35,34,37,21,38,39]],
  ['iPhone 11','iOS 13.0',64,'A2111',[33,1,2,3,13,8,6,7,10,26,5,29,31,18,35,28,32,36,30,11,37,38,40,17,34,9,21]]
 ]
+// Name, year, shipping iOS, GB, US model, chassis (mm), panel (px)
+const devices=[
+ ['11 Pro',2019,'13.0',64,'A2160',71.4,144,8.1,1125,2436],
+ ['11 Pro Max',2019,'13.0',64,'A2161',77.8,158,8.1,1242,2688],
+ ['SE (2nd gen)',2020,'13.4',64,'A2275',67.3,138.4,7.3,750,1334],
+ ['12 mini',2020,'14.1',64,'A2176',64.2,131.5,7.4,1080,2340],
+ ['12',2020,'14.1',64,'A2172',71.5,146.7,7.4,1170,2532],
+ ['12 Pro',2020,'14.1',128,'A2341',71.5,146.7,7.4,1170,2532],
+ ['12 Pro Max',2020,'14.1',128,'A2342',78.1,160.8,7.4,1284,2778],
+ ['13 mini',2021,'15.0',128,'A2481',64.2,131.5,7.65,1080,2340],
+ ['13',2021,'15.0',128,'A2482',71.5,146.7,7.65,1170,2532],
+ ['13 Pro',2021,'15.0',128,'A2483',71.5,146.7,7.65,1170,2532],
+ ['13 Pro Max',2021,'15.0',128,'A2484',78.1,160.8,7.65,1284,2778],
+ ['SE (3rd gen)',2022,'15.4',64,'A2595',67.3,138.4,7.3,750,1334],
+ ['14',2022,'16.0',128,'A2649',71.5,146.7,7.8,1170,2532],
+ ['14 Pro',2022,'16.0',128,'A2650',71.5,147.5,7.85,1179,2556],
+ ['14 Pro Max',2022,'16.0',128,'A2651',77.6,160.7,7.85,1290,2796],
+ ['15',2023,'17.0',128,'A2846',71.6,147.6,7.8,1179,2556],
+ ['15 Pro',2023,'17.0',128,'A2848',70.6,146.6,8.25,1179,2556],
+ ['15 Pro Max',2023,'17.0',256,'A2849',76.7,159.9,8.25,1290,2796],
+ ['16',2024,'18.0',128,'A3081',71.6,147.6,7.8,1179,2556],
+ ['16 Pro',2024,'18.0',128,'A3083',71.5,149.6,8.25,1206,2622],
+ ['16 Pro Max',2024,'18.0',256,'A3084',77.6,163,8.25,1320,2868],
+ ['16e',2025,'18.3',128,'A3212',71.5,146.7,7.8,1170,2532]
+]
+const firstDevice=models.length
+const widgetLayout=[33,1,2,3,13,10,26,8,29,28,35,18,6,32,30,11,7,38,40,36,31,5,37,17,34,9,21]
+for(const [name,date,os,gb,num] of devices)
+ models.push(['iPhone '+name,'iOS '+os,gb,num,parseFloat(os)>=14?widgetLayout:models[10][4]])
 const selected=new URLSearchParams(globalThis.location?.search).get('model')
 const index=Math.max(0,models.findIndex(([name])=>name===selected))
 export const [model,version,capacity,serial,layout]=models[index]
-export const recent=index>=7, seven=index===7, notch=index>=9, eleven=index===10
-export const flat=index>=6, year=[2007,2008,2009,2010,2011,2012,2014,2016,2017,2017,2019][index]
+const device=devices[index-firstDevice]
+export const panel=device?.slice(8),gen=parseInt(model.slice(7))||0
+export const se=model.includes(' SE'),pro=model.includes(' Pro'),mini=model.endsWith(' mini'),single=model==='iPhone 16e'
+export const island=gen===14&&pro||gen>=15&&!single, actionButton=gen===15&&pro||gen===16, capture=gen===16&&!single
+export const widgets=parseFloat(version.slice(4))>=14
+export const recent=index>=7, seven=index===7, notch=index>=9&&!se, eleven=index>=10
+export const flat=index>=6, year=device?.[1]??[2007,2008,2009,2010,2011,2012,2014,2016,2017,2017,2019][index]
 export const four=index>=3, ios5=index>=4, five=index===5, curved=index===1||index===2, modern=index>=2
 export const screenHeight=notch?648:five||flat?568:480, slots=flat?24:five?20:16, ios6=five||flat
 export const topInset=notch?18:0, fullHeight=notch?693:screenHeight
 export const dock=eleven?[12,14,0,15]:[12,13,14,15]
-export const body=[
+export const body=device?.slice(5,8)??[
  [67.1,138.3,7.1],[67.3,138.4,7.3],[70.9,143.6,7.7],[75.7,150.9,8.3]
 ][index-7]
 export const utilities=recent?[16,19,20]:[16,9,19,20]

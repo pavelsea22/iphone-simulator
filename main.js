@@ -1,8 +1,9 @@
-import {model,year,recent,seven,notch,eleven,topInset,fullHeight,body as dimensions,flat,five,screenHeight,four,ios5,curved,capacity,serial} from './models'
+import {models,panel,gen,mini,pro,single,actionButton,capture,model,year,recent,seven,notch,eleven,topInset,fullHeight,body as dimensions,flat,five,screenHeight,four,ios5,curved,capacity,serial} from './models'
 import * as T from 'three'
 import {surface,c} from './display'
 import {draw,action,hold,swipe,hardware,unlockAudio,toggleAudio,typing} from './os'
 const $=id=>document.getElementById(id),view=$('view'),scene=new T.Scene(),camera=new T.PerspectiveCamera(26,1,1,900)
+$('model').innerHTML=models.map(([name])=>'<option>'+name+'</option>').join('')
 $('model').value=model
 $('year').textContent=year
 document.title=model+' · '+year
@@ -45,6 +46,11 @@ function loft(profiles,mat){
 const [width,height,depth]=dimensions||[67,138.1,6.9]
 const edge=width/2, end=height/2, mid=5.56-depth/2
 const back=recent?5.56-depth:flat?-1.34:five?-2.04:four?-3.75:curved?-6.7:-5.8
+const squared=gen>=12
+const panelW=panel?panel[0]*25.4/(mini?476:gen===11?458:460):eleven?64.6:62.4
+const panelH=panel?panelW*panel[1]/panel[0]:eleven?139.8:135.1
+const finish=pro?[0x46534e,0x375368,0x95aec9,0x534b60,0xa49e95,0xbfa18b][gen-11]:
+ single?0x202024:[0x174365,0x356581,0x98b8d7,0xb9ced6,0x5265db][gen-12]
 const plastic=new T.MeshStandardMaterial({color:0x191a20,roughness:.17})
 {
  // The glass and steel reflect the same fixed studio lights.
@@ -73,8 +79,24 @@ const plastic=new T.MeshStandardMaterial({color:0x191a20,roughness:.17})
   frame.color.setHex(seven?0x303136:eleven?0x424248:0x595960)
   frame.roughness=notch&&!eleven?.15:.38
   const glass=new T.MeshPhysicalMaterial({name:'Rear glass',color:eleven?0x09090c:0x151519,roughness:.15,envMap:environment,envMapIntensity:.68,clearcoat:.35})
+  if(finish){
+   frame.color.setHex(finish)
+   frame.name=pro?(gen>=15?'Titanium':'Polished stainless steel'):'Anodized aluminum'
+   frame.roughness=pro&&gen<15?.13:.35
+   glass.color.setHex(finish)
+   glass.roughness=pro||gen>=15?.53:.17
+   glass.clearcoat=pro||gen>=15?.09:.38
+  }
   const profile=[]
   for(let i=0;i<=24;i++){
+   if(squared){
+    // Straight rail with quarter-round transitions into the front and back glass.
+    const bevel=gen>=15&&!single?1.45:.68
+    const t=Math.min(1,Math.max(-1,(i-12)/6)),a=(i-12-6*t)*Math.PI/12
+    const inset=bevel*(1-Math.cos(a))
+    profile.push([width-2*inset,height-2*inset,(mini?11:gen>=14?13:12)-inset,mid+t*(depth/2-bevel)+bevel*Math.sin(a)])
+    continue
+   }
    const a=(i-12)*Math.PI/24,inset=depth/2*(1-Math.cos(a))
    profile.push([width-2*inset,height-2*inset,(notch?12:10.5)-inset,mid+depth/2*Math.sin(a)])
   }
@@ -96,12 +118,21 @@ const plastic=new T.MeshStandardMaterial({color:0x191a20,roughness:.17})
   loft(profile.slice(6,19),rail)
   loft(profile.slice(18),new T.MeshStandardMaterial({color:0x050508,roughness:.2,envMap:environment}))
   cap(...profile[0],seven?frame:glass,true)
+  if(squared)cap(...profile[24],solid(0x030305))
   silver.copy(frame)
  }else if(flat){
   const aluminum=steel.clone()
   Object.assign(aluminum,{name:'Space gray aluminum',roughness:.46,metalness:.69})
   aluminum.color.setHex(0x99989a)
   // Round the aluminum shell into the curved cover glass.
+  if(finish){
+   frame.color.setHex(finish)
+   frame.name=pro?(gen>=15?'Titanium':'Polished stainless steel'):'Anodized aluminum'
+   frame.roughness=pro&&gen<15?.13:.35
+   glass.color.setHex(finish)
+   glass.roughness=pro||gen>=15?.53:.17
+   glass.clearcoat=pro||gen>=15?.09:.38
+  }
   const profile=[]
   for(let j=0;j<=20;j++){
    const a=-Math.PI/2+j*Math.PI/20,r=3.45*Math.cos(a)
@@ -200,18 +231,40 @@ const faceH=five?1222:1110, lensY=five?54:47
 if(recent){
  // Lens stack sits above the glass. X has a vertical pill, 11 a raised square.
  const x=edge-(notch?12:11),y=end-(notch?12:10)
- function lens(cy,z){
-  const rim=mesh(new T.CylinderGeometry(5.35,5.35,1.05,64),silver,x,cy,z-.49)
+ function lens(cy,z,xPos=x,scale=1){
+  const rim=mesh(new T.CylinderGeometry(5.35*scale,5.35*scale,1.05,64),silver,xPos,cy,z-.49)
   rim.rotation.x=Math.PI/2
   for(const [i,r] of [5,4.45,3.55,2.8,1.75].entries())
-   circle(x,cy,z-1.04-i*.04,r,solid([0x08090c,0x151720,0x07080b,0x232639,0x070a18][i]))
-  circle(x+.7,cy+.8,z-1.25,.53,solid(0x526288))
+   circle(xPos,cy,z-1.04-i*.04,r*scale,solid([0x08090c,0x151720,0x07080b,0x232639,0x070a18][i]))
+  circle(xPos+.7,cy+.8,z-1.25,.53,solid(0x526288))
  }
  function flash(fx,fy,z){
   circle(fx,fy,z,2.2,silver);circle(fx,fy,z-.05,1.9,solid(0xffefcc))
   circle(fx-.44,fy+.44,z-.09,.8,solid(0xfff9ea))
  }
- if(notch){
+ if(panel&&notch){
+  const vertical=gen===16&&!pro, diagonal=!pro&&!vertical&&gen>=13
+  const size=pro?(gen>=14?38:gen===13?35:gen===12?31:29):gen===12?27:31
+  const w=vertical?16:size,h=single?16:vertical?33:size
+  const cx=edge-5-w/2,cy=end-5-h/2,r=vertical?7.99:8
+  const z=back-(single?.35:gen>=13?1.65:1)
+  loft([[w-.8,h-.8,r-.4,z],[w,h,r,z+.28],[w,h,r,back]],silver).position.set(cx,cy,0)
+  const base=cap(w-.8,h-.8,r-.4,z,silver,true)
+  base.position.set(cx,cy,z)
+  const dx=vertical?0:size*.234,dy=single?0:h*.237,scale=vertical?1.28:size/24
+  lens(cy+dy,z-.04,cx+dx,scale)
+  if(!single)lens(cy-dy,z-.04,cx+(diagonal?-dx:dx),scale)
+  if(pro)lens(cy,z-.04,cx-dx,scale)
+  const fx=vertical?cx-13:cx-dx
+  flash(fx,cy+(pro||diagonal?h*.334:0),z-.06)
+  if(pro&&gen>=12){
+   circle(fx,cy-h*.337,z-.06,3.3,dark)
+   circle(fx,cy-h*.337,z-.09,2.7,solid(0x22232a))
+  }
+  if(diagonal)circle(cx+size*.32,cy-size*.32,z-.13,.65,dark)
+  else if(pro)circle(cx-size*.39,cy-size*.29,z-.13,.65,dark)
+  else circle(vertical?cx-3:fx,cy-(vertical?0:h*.33),z-.13,.62,dark)
+ }else if(notch){
   const cx=eleven?x-5:x,cy=y-6.5
   for(let j=0;j<2;j++){
    const w=eleven?26:12.6,h=eleven?27:26
@@ -227,12 +280,12 @@ if(recent){
  }
 }
 if(notch){
- cap(width-depth,height-depth,12-depth/2,5.56,solid(0x030305))
+ if(!squared)cap(width-depth,height-depth,12-depth/2,5.56,solid(0x030305))
  // The speaker and sensors occupy the cutout above the display.
- const y=eleven?67.3:65.1
+ const y=gen>=13?end-1.19:panel?panelH/2-2.4:eleven?67.3:65.1
  mesh(new T.BoxGeometry(10,1.1,.03),solid(0x292a30),0,y,5.65)
  for(let i=-12;i<=12;i++)mesh(new T.BoxGeometry(.16,.8,.04),dark,i*.38,y,5.69)
- for(const [r,col] of [[1.2,0x161821],[.78,0x252842],[.45,0x0b0d16]])
+ if(gen<13)for(const [r,col] of [[1.2,0x161821],[.78,0x252842],[.45,0x0b0d16]])
   mesh(new T.CircleGeometry(r,32),solid(col),-8,y,5.72-r*.04)
 }else if(flat){
  const front=surface(601,1312,2)
@@ -274,7 +327,7 @@ if(four){
 }
 cap(57,faceH/10,8.5,5.56,material(face))
 }
-const screen=notch?cap(eleven?64.6:62.4,eleven?139.8:135.1,eleven?7.1:8.1,5.59,material(c)):mesh(new T.PlaneGeometry(flat?58.5:50,flat?104.05:screenHeight*50/320),material(c),0,0,5.59)
+const screen=notch?cap(panelW,panelH,squared?(mini?8.4:gen>=14?10.8:9):eleven?7.1:8.1,5.59,material(c)):mesh(new T.PlaneGeometry(flat?58.5:50,flat?104.05:screenHeight*50/320),material(c),0,0,5.59)
 // Shade the display in linear light using the actual angle to the cover glass.
 screen.material.onBeforeCompile=shader=>{
  const varyings='varying vec3 eyeRay, glassNormal;\n'
@@ -308,17 +361,23 @@ let mute,muteMark
 if(recent){
  key(edge-.05,35,mid,notch?17:11,2.4,silver,'power',true).rotation.y=Math.PI/2
  for(const [id,y] of [['up',36],['down',23]])key(.05-edge,y,mid,10,2.4,silver,id,true)
+ if(capture)key(edge-.23,-end+33,mid,16,3.2,dark,'capture',true).rotation.y=Math.PI/2
+ if(actionButton)key(.05-edge,49,mid,7,2.5,silver,'mute',true)
+ else{
  key(.05-edge,49,mid,6,3,dark,'mute',true)
  muteMark=mesh(new T.BoxGeometry(.08,4.9,.8),solid(0xf46b1b),-edge-.52,49,mid+.8)
  mute=key(-edge-.35,49,mid,5.6,1.4,silver,'mute',true)
- key(0,-end+.56,mid,8.4,2.65,dark)
+ }
+ key(0,-end+.56,mid,gen>=15?9.2:8.4,gen>=15?3.15:2.65,dark)
  for(const sign of [-1,1]){
   circle(sign*6,-end-.06,mid,.6,dark,'y')
   for(let i=0;i<6;i++)circle(sign*(9+i*2.4),-end-.07,mid,.8,dark,'y')
  }
+ if(gen<14){
  key(edge-.36,8,mid,16,2.7,dark,'',true).rotation.y=Math.PI/2
  key(edge-.33,8,mid,15.7,2.42,silver,'',true).rotation.y=Math.PI/2
  mesh(new T.CircleGeometry(.45,24),dark,edge+.44,2,mid).rotation.y=Math.PI/2
+ }
 }else if(flat){
  key(33.45,37,2.1,11,2.3,silver,'power',true).rotation.y=Math.PI/2
  key(-33.45,36,2.1,10,2.3,silver,'up',true)
@@ -465,7 +524,7 @@ function tick(){
   drag.held=hold(drag.x,drag.y)
  }
  let state=draw(drag)
- if(state){screen.material.map.needsUpdate=true;muteMark.visible=state.silent;mute.position.z=(recent?mid-1.1:flat?1:0)+(state.silent?.35:1.6);dirty=true}
+ if(state){screen.material.map.needsUpdate=true;if(muteMark)muteMark.visible=state.silent;if(mute)mute.position.z=(recent?mid-1.1:flat?1:0)+(state.silent?.35:1.6);dirty=true}
  if(dirty){
  $('front').classList.toggle('active',Math.abs(phone.quaternion.w)>.999)
  $('back').classList.toggle('active',Math.abs(phone.quaternion.y)>.999)
