@@ -61,14 +61,15 @@ function boot(model){
  sim=global.simulator
  const panel=sim.phone.children.find(o=>o.position.z===5.59).material
  const {width,height}=panel.map.image
- const retina=['iPhone 4','iPhone 4S','iPhone 5'].includes(model)
- assert.deepEqual([width,height],sim.panel|| (model==='iPhone 11'?[828,1792]:model==='iPhone X'?[1125,2436]:/iPhone [678]/.test(model)?[750,1334]:retina?[640,model==='iPhone 5'?1136:960]:[320,480]))
+ const tall=['iPhone 5','iPhone 5c'].includes(model)
+ const retina=tall||['iPhone 4','iPhone 4S'].includes(model)
+ assert.deepEqual([width,height],sim.panel|| (model==='iPhone 11'?[828,1792]:model==='iPhone X'?[1125,2436]:/iPhone [678]/.test(model)?[750,1334]:retina?[640,tall?1136:960]:[320,480]))
  const shader={...T.ShaderLib.basic}
  panel.onBeforeCompile(shader)
  assert(shader.vertexShader.includes('eyeRay=-mvPosition.xyz'))
  assert(shader.fragmentShader.includes('float glare'))
  draw()
- check(0,0,5.59,'screen');if(!sim.notch)check(0,/iPhone [678S]/.test(model)?-60.1:model==='iPhone 5'?-53.2:-45.7,5.56,'home')
+ check(0,0,5.59,'screen');if(!sim.notch)check(0,/iPhone [678S]/.test(model)?-60.1:tall?-53.2:-45.7,5.56,'home')
 }
 function has(label){assert(texts.includes(label),label+' missing in '+texts.join(' '))}
 function longPress(x,y){
@@ -358,7 +359,12 @@ for(const [model,year,version] of [['iPhone 7',2016,'10.0'],['iPhone 8',2017,'11
  sim.hardware('home',true);draw();has('Type a request');goHome()
 }
 assert.equal(sim.models.length,34)
-for(const [model,version] of sim.models.slice(11)){
+boot('iPhone 5c')
+assert.equal(elements.year.textContent,2013)
+assert.deepEqual(Object.keys(sim.palette),['Blue','Green','Pink','Yellow','White'])
+has('Messages');has('Passbook');has('Music')
+tap(47,351);assert(texts.some(t=>t.startsWith('iOS 7.0')));home()
+for(const [model,version] of sim.models.slice(12)){
  boot(model)
  const {notch,widgets,gen}=sim
  const goHome=()=>{
@@ -396,7 +402,7 @@ assert.match(say('Do you remember my name?'),/Casey/)
 say('Cancel it')
 assert.doesNotMatch(say('Remind me'),/coffee|Maple Park/i)
 async function verify(){
- const counts=[1,2,2,2,2,2,3,6,4,2,6,4,4,3,6,6,4,4,6,6,5,5,3,6,4,4,5,4,4,5,4,4,2]
+ const counts=[1,2,2,2,2,2,5,3,6,4,2,6,4,4,3,6,6,4,4,6,6,5,5,3,6,4,4,5,4,4,5,4,4,2]
  for(const [i,[model]] of sim.models.entries()){
   boot(model)
   const names=Object.keys(sim.palette)
@@ -425,6 +431,6 @@ async function verify(){
  await sim.weather(2,noop).pending;draw();has('Try Again')
  global.fetch=async()=>({ok:true,json:async()=>sampleWeather})
  tap(154,281);await sim.weather(2,noop).pending;draw();has('47°')
- console.log('All 33 models, finishes, 3GS Spotlight, weather, hardware, apps, gestures, messaging and persistence passed.')
+ console.log('All 34 models, finishes, 3GS Spotlight, weather, hardware, apps, gestures, messaging and persistence passed.')
 }
 verify().then(()=>process.exit(),err=>{console.error(err);process.exit(1)})
