@@ -357,7 +357,7 @@ for(const [model,year,version] of [['iPhone 7',2016,'10.0'],['iPhone 8',2017,'11
  goHome()
  sim.hardware('home',true);draw();has('Type a request');goHome()
 }
-assert.equal(sim.models.length,33)
+assert.equal(sim.models.length,34)
 for(const [model,version] of sim.models.slice(11)){
  boot(model)
  const {notch,widgets,gen}=sim
