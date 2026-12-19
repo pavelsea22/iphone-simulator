@@ -51,6 +51,11 @@ const squared=gen>=12
 const panelW=panel?panel[0]*25.4/(mini?476:gen===11?458:460):eleven?64.6:62.4
 const panelH=panel?panelW*panel[1]/panel[0]:eleven?139.8:135.1
 const painters=[]
+// Leave room for the studio highlights on white glass and plastic.
+function bodyTint(color){
+ const tint=new T.Color(color)
+ return tint.multiplyScalar(1-.31*T.MathUtils.smoothstep(Math.min(tint.r,tint.g,tint.b),.36,.91))
+}
 const plastic=new T.MeshStandardMaterial({color:0x191a20,roughness:.17})
 {
  // The glass and steel reflect the same fixed studio lights.
@@ -72,7 +77,7 @@ const plastic=new T.MeshStandardMaterial({color:0x191a20,roughness:.17})
  if(five)silver.color.setHex(0x666b76)
  if(flat)silver.color.setHex(0xa1a0a3)
  if(!four){
-  if(curved)painters.push(({color})=>plastic.color.set(color))
+  if(curved)painters.push(({color})=>plastic.color.copy(bodyTint(color)))
   plastic.envMap=environment;plastic.envMapIntensity=.68
  }else if(recent){
   const frame=steel.clone()
@@ -116,7 +121,7 @@ const plastic=new T.MeshStandardMaterial({color:0x191a20,roughness:.17})
   if(squared)cap(...profile[24],solid(0x030305))
   silver.copy(frame)
   painters.push(({name,color})=>{
-   glass.color.set(color)
+   glass.color.copy(bodyTint(color))
    for(const metal of [rail,frame,silver]){
     metal.color.set(color)
     if(name==='Black'||name==='Space Gray')metal.color.multiplyScalar(1.7)
@@ -170,7 +175,7 @@ const plastic=new T.MeshStandardMaterial({color:0x191a20,roughness:.17})
   painters.push(({light,color})=>{
    slate.color.set(color);silver.color.set(color)
    bevel.color.setHex(light?0xe3e3e5:0x9296a1)
-   glass.color.setHex(light?0xf2f1ef:0x08090c)
+   glass.color.setHex(light?0xd2d1cf:0x08090c)
   })
   const [width,height,radius]=[57.2,122.4,8.8],seam=47
   const edge=width/2,cornerY=height/2-radius
@@ -197,7 +202,7 @@ const plastic=new T.MeshStandardMaterial({color:0x191a20,roughness:.17})
  })
  painters.push(({light})=>{
   glass.name=light?'White glass':'Black glass'
-  glass.color.setHex(light?0xf1f0ed:0x060709)
+  glass.color.setHex(light?0xd2d1cf:0x060709)
  })
  cap(57,111,8.5,back,glass,true)
  }
