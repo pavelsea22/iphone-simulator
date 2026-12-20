@@ -438,6 +438,26 @@ for(const [model,version] of sim.models.slice(12)){
  sim.hardware('power');draw();sim.hardware('power');draw()
  has(notch?'Swipe up to open':'Press home to open');goHome()
 }
+// Compare the SIM cover, its perimeter and pinhole with bare rail at
+// matching depths. A tangent plate projects past the rounded profile.
+for(const [model] of sim.models){
+ if(!/^iPhone (6|7|8|X|11( Pro( Max)?)?|SE .*)$/.test(model))continue
+ boot(model)
+ const y=model==='iPhone 6'?9:8
+ const mid=sim.phone.getObjectByName('power').position.z
+ for(const dz of [-1.25,-.9,0,.9,1.25]){
+  const sample=dy=>new T.Raycaster(new T.Vector3(100,y+dy,mid+dz),new T.Vector3(-1,0,0)).intersectObjects(sim.phone.children)[0]
+  const rail=sample(-12)
+  for(const dy of [-7.9,-6,0,6,7.9]){
+   const tray=sample(dy)
+   assert.equal(tray.object.uuid,rail.object.uuid,model+' raised SIM cover')
+   assert(Math.abs(tray.distance-rail.distance)<.001,model+' uneven SIM cover')
+  }
+  const shader={...T.ShaderLib.standard}
+  rail.object.material.onBeforeCompile(shader)
+  assert(shader.fragmentShader.includes('float hole='),model+' missing eject hole')
+ }
+}
 // Duo switches display geometry and hit regions without resetting the app.
 boot('iPhone Duo')
 tap(272,225);has('PHOTO')

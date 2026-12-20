@@ -50,6 +50,31 @@ const back=recent?5.56-depth:flat?-1.34:fiveC?5.56-depth:five?-2.04:four?-3.75:c
 const squared=gen>=12
 const panelW=panel?panel[0]*25.4/(mini?476:gen===11?458:460):eleven?64.6:62.4
 const panelH=panel?panelW*panel[1]/panel[0]:eleven?139.8:135.1
+// Shade the outline and eject hole on the rail itself. The cover inherits
+// the exact curvature, finish and reflections of the surrounding metal.
+function detailRail(material){
+ const bands=recent?`
+    float seamDistance=abs(abs(railPos.y)-${(end-15).toFixed(3)});
+    float aa=max(0.001,0.5*fwidth(railPos.y));
+    float metal=smoothstep(0.5-aa,0.5+aa,seamDistance);
+    outgoingLight=mix(vec3(0.012,0.013,0.016)+0.045*outgoingLight,outgoingLight,metal);`:''
+ const tray=squared?'':`
+    vec2 p=railPos.yz-vec2(${recent?'8.0':'9.0'},${mid.toFixed(3)});
+    float radiusMM=${recent?'1.28':'1.15'};
+    float boundary=length(vec2(max(abs(p.x)-(8.0-radiusMM),0.0),p.y))-radiusMM;
+    float hole=length(p+vec2(6.0,0.0))-0.45;
+    float feather=max(0.001,0.5*fwidth(boundary));
+    float holeAA=max(0.001,0.5*fwidth(hole));
+    float seam=1.0-smoothstep(0.085-feather,0.085+feather,abs(boundary));
+    float pin=1.0-smoothstep(-holeAA,holeAA,hole);
+    if(railPos.x>0.0)outgoingLight=mix(outgoingLight,vec3(0.004),max(seam,pin));`
+ material.onBeforeCompile=shader=>{
+  const varying='varying vec3 railPos;\n'
+  shader.vertexShader=varying+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+    railPos=position;`)
+  shader.fragmentShader=varying+shader.fragmentShader.replace('#include <opaque_fragment>',bands+tray+'\n#include <opaque_fragment>')
+ }
+}
 const painters=[]
 // Leave room for the studio highlights on white glass and plastic.
 function bodyTint(color){
@@ -102,20 +127,8 @@ const plastic=new T.MeshStandardMaterial({color:0x191a20,roughness:.17})
    profile.push([width-2*inset,height-2*inset,(notch?12:10.5)-inset,mid+depth/2*Math.sin(a)])
   }
   loft(profile.slice(0,7),seven?frame:glass)
-  // Shade the insulating bands directly on the rounded rail. A flat
-  // strip tangent to the rail would stick out at both glass edges.
   const rail=frame.clone()
-  rail.onBeforeCompile=shader=>{
-   const varying='varying float railY;\n'
-   shader.vertexShader=varying+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
-    railY=position.y;`)
-   shader.fragmentShader=varying+shader.fragmentShader.replace('#include <opaque_fragment>',`
-    float seamDistance=abs(abs(railY)-${(end-15).toFixed(3)});
-    float aa=max(0.001,0.5*fwidth(railY));
-    float metal=smoothstep(0.5-aa,0.5+aa,seamDistance);
-    outgoingLight=mix(vec3(0.012,0.013,0.016)+0.045*outgoingLight,outgoingLight,metal);
-    #include <opaque_fragment>`)
-  }
+  detailRail(rail)
   loft(profile.slice(6,19),rail)
   loft(profile.slice(18),new T.MeshStandardMaterial({color:0x050508,roughness:.2,envMap:environment}))
   cap(...profile[0],seven?frame:glass,true)
@@ -139,6 +152,7 @@ const plastic=new T.MeshStandardMaterial({color:0x191a20,roughness:.17})
    const a=-Math.PI/2+j*Math.PI/20,r=3.45*Math.cos(a)
    profile.push([60.1+2*r,131.2+2*r,7+r,2.11+3.45*Math.sin(a)])
   }
+  detailRail(aluminum)
   loft(profile.slice(0,15),aluminum)
   loft(profile.slice(14),new T.MeshStandardMaterial({color:0x08090b,roughness:.16,envMap:environment}))
   cap(60.1,131.2,7,back,aluminum,true)
@@ -448,7 +462,7 @@ if(recent){
   circle(sign*6,-end-.06,mid,.6,dark,'y')
   for(let i=0;i<6;i++)circle(sign*(9+i*2.4),-end-.07,mid,.8,dark,'y')
  }
- if(gen<14){
+ if(squared&&gen<14){
  key(edge-.36,8,mid,16,2.7,dark,'',true).rotation.y=Math.PI/2
  key(edge-.33,8,mid,15.7,2.42,silver,'',true).rotation.y=Math.PI/2
  mesh(new T.CircleGeometry(.45,24),dark,edge+.44,2,mid).rotation.y=Math.PI/2
@@ -464,11 +478,6 @@ if(recent){
  for(let j=0;j<6;j++)circle(11+j*2.4,-69.08,2.1,.84,dark,'y')
  for(const x of [-6.8,6.8,-17])circle(x,-69.09,2.1,.55,dark,'y')
  for(const [r,m] of [[2.45,silver],[2.05,dark]])circle(-22,-69.16+r*.025,2.1,r,m,'y')
- const tray=key(33.21,9,2.1,16,2.45,dark,'',true)
- tray.rotation.y=Math.PI/2;tray.scale.z=.5
- const sim=key(33.23,9,2.1,15.7,2.15,silver,'',true)
- sim.rotation.y=Math.PI/2;sim.scale.z=.52
- mesh(new T.CircleGeometry(.45,24),dark,33.7,3,2.1).rotation.y=Math.PI/2
 }else{
 key(16,five?61.72:57.37,five?1.8:1,10,2.9,four?silver:chrome,'power')
 if(fiveC){
