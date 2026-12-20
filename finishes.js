@@ -32,7 +32,13 @@ const finishes={
  'iPhone 15 Pro':{'Natural Titanium':'#a49e95',...titanium,'Blue Titanium':'#3c475a'},
  'iPhone 16':{Ultramarine:'#5265db',...black,...white,Teal:'#40968f',Pink:'#ed7fa9'},
  'iPhone 16 Pro':{'Desert Titanium':'#bfa18b',...titanium},
- 'iPhone 16e':{...black,...white}
+ 'iPhone 16e':{...black,...white},
+ 'iPhone 17':{'Mist Blue':'#a6bcd5',...black,...white,Sage:'#abb69c',Lavender:'#c8bfdf'},
+ 'iPhone 17 Pro':{'Cosmic Orange':'#e17a37',...silver,'Deep Blue':'#273850'},
+ 'iPhone 17e':{'Soft Pink':'#f6dcdf',...black,...white},
+ 'iPhone 18':{Glacier:'#b3cbda',...black,...white},
+ 'iPhone 18 Pro':{Burgundy:'#653546',...black,...silver,Glacier:'#b3cbda'},
+ 'iPhone Duo':{'Night Sky':'#343747','Star White':'#eeeae0'}
 }
 export const palette=finishes[model.replace(/ (mini|Max)$/,'')]
 export function colorPicker(root,paint){

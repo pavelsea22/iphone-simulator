@@ -1,12 +1,12 @@
 import {colorPicker} from './finishes'
-import {fiveC,models,panel,gen,mini,pro,single,actionButton,capture,model,year,recent,seven,notch,eleven,topInset,fullHeight,body as dimensions,flat,five,screenHeight,four,ios5,curved,capacity,serial} from './models'
+import {duo,fiveC,models,panel,gen,mini,pro,single,actionButton,capture,model,year,recent,seven,notch,eleven,topInset,fullHeight,body as dimensions,flat,five,screenHeight,four,ios5,curved,capacity,serial} from './models'
 import * as T from 'three'
 import {surface,c} from './display'
-import {cancelLift,startStroke,mapZoom,draw,action,hold,swipe,hardware,unlockAudio,toggleAudio,typing} from './os'
+import {inner,unfolded,toggleFold,sideTap,cancelLift,startStroke,mapZoom,draw,action,hold,swipe,hardware,unlockAudio,toggleAudio,typing} from './os'
 const $=id=>document.getElementById(id),view=$('view'),scene=new T.Scene(),camera=new T.PerspectiveCamera(26,1,1,900)
-$('model').innerHTML=models.map(([name])=>'<option>'+name+'</option>').join('')
+$('model').innerHTML=models.map(([name])=>'<option value="'+name+'">'+name+(name==='iPhone 18'?' (concept)':'')+'</option>').join('')
 $('model').value=model
-$('year').textContent=year
+$('year').textContent=serial==='Concept'?'Concept':year
 document.title=model+' · '+year
 $('model').onchange=e=>{if(e.target.value!==model)location.search='?model='+encodeURIComponent(e.target.value)}
 const renderer=new T.WebGLRenderer({canvas:view,antialias:true,alpha:true})
@@ -85,7 +85,8 @@ const plastic=new T.MeshStandardMaterial({color:0x191a20,roughness:.17})
   frame.color.setHex(seven?0x303136:eleven?0x424248:0x595960)
   frame.roughness=notch&&!eleven?.15:.38
   const glass=new T.MeshPhysicalMaterial({name:'Rear glass',color:eleven?0x09090c:0x151519,roughness:.15,envMap:environment,envMapIntensity:.68,clearcoat:.35})
-  if(pro)frame.name=gen>=15?'Titanium':'Polished stainless steel'
+  if(duo)frame.name='Titanium'
+  if(pro)frame.name=gen>=17?'Aluminum':gen>=15?'Titanium':'Polished stainless steel'
   if(pro||gen>=15){glass.roughness=.53;glass.clearcoat=.09}
   const profile=[]
   for(let i=0;i<=24;i++){
@@ -243,7 +244,7 @@ rear.fillText('Model No: '+serial,250,806)
 rear.font='23px Helvetica';rear.fillText('FCC   CE  0682   ⓘ',250,839)
 if(!four){rear.strokeStyle=rear.fillStyle;rear.beginPath();rear.roundRect(216,744,68,24,5);rear.stroke();rear.font='17px Helvetica';rear.fillText(capacity+'GB',250,757)}
 }}
-rear.translate(250,eleven?520:flat?177:233);rear.scale(1.12,1.12);rear.fill(new Path2D('M0 -32C-36 -51 -65 -14 -43 29C-21 72 -20 43 4 48C24 54 30 58 48 17C25 7 24 -19 42 -30C24 -47 9 -34 0 -32M0 -39Q-1 -64 25 -69Q26 -45 0 -39'))
+rear.translate(250,gen>=17&&pro?644:eleven?520:flat?177:233);rear.scale(1.12,1.12);rear.fill(new Path2D('M0 -32C-36 -51 -65 -14 -43 29C-21 72 -20 43 4 48C24 54 30 58 48 17C25 7 24 -19 42 -30C24 -47 9 -34 0 -32M0 -39Q-1 -64 25 -69Q26 -45 0 -39'))
 cap(49,103,6,back-(flat||five ? .05 : .015),material(rear),true)
 const faceH=five?1222:1110, lensY=five?54:47
 if(recent){
@@ -260,8 +261,28 @@ if(recent){
   circle(fx,fy,z,2.2,silver);circle(fx,fy,z-.05,1.9,solid(0xffefcc))
   circle(fx-.44,fy+.44,z-.09,.8,solid(0xfff9ea))
  }
- if(panel&&notch){
-  const vertical=gen===16&&!pro, diagonal=!pro&&!vertical&&gen>=13
+ if(duo||pro&&gen>=17){
+  const w=width-9,h=duo?23:39,cy=end-5-h/2,z=back-2.1
+  const platform=loft([[w-2,h-2,9,z],[w-1,h-1,9.5,z+.22],[w,h,10,back-.02]],silver)
+  platform.position.y=cy;platform.name="camera plateau"
+  cap(w-2,h-2,9,z,silver,true).position.y=cy
+  const x=w/2-11.5
+  if(duo){
+   lens(cy,z-.04,x,1.38);lens(cy,z-.04,x-18,1.38)
+   flash(-x,cy,z-.06)
+  }else{
+   for(const sign of [-1,1])lens(cy+sign*8.85,z-.04,x,1.56)
+   lens(cy,z-.04,x-15.6,1.56)
+   flash(-x,cy+10,z-.06)
+   circle(-x,cy,z-.09,.82,dark)
+   circle(-x,cy-10,z-.08,3.5,dark)
+   circle(-x,cy-10,z-.1,2.8,solid(0x22232a))
+   const inset=cap(width-15,height-57,9,back-.028,solid(0xeeeeee),true)
+   inset.position.y=-20
+   painters.push(({color})=>inset.material.color.set(color).lerp(new T.Color(0xffffff),.065))
+  }
+ }else if(panel&&notch){
+  const vertical=gen>=16&&!pro, diagonal=!pro&&!vertical&&gen>=13
   const size=pro?(gen>=14?38:gen===13?35:gen===12?31:29):gen===12?27:31
   const w=vertical?16:size,h=single?16:vertical?33:size
   const cx=edge-5-w/2,cy=end-5-h/2,r=vertical?7.99:8
@@ -393,7 +414,7 @@ if(recent){
  for(const [id,y] of [['up',36],['down',23]])key(.05-edge,y,mid,10,2.4,silver,id,true)
  if(capture)key(edge-.23,-end+33,mid,16,3.2,dark,'capture',true).rotation.y=Math.PI/2
  if(actionButton)key(.05-edge,49,mid,7,2.5,silver,'mute',true)
- else{
+ else if(!duo){
  key(.05-edge,49,mid,6,3,dark,'mute',true)
  muteMark=mesh(new T.BoxGeometry(.08,4.9,.8),solid(0xf46b1b),-edge-.52,49,mid+.8)
  mute=key(-edge-.35,49,mid,5.6,1.4,silver,'mute',true)
@@ -467,6 +488,44 @@ key(0,portY,1,22,3.4,chrome);key(0,portY-.1,1,21.4,2.9,dark);key(0,portY-.14,1,1
 for(let j of [-1,1])for(let i=0;i<9;i++)for(let k=-1;k<=1;k++)circle(j*(13.5+i),four?-57.62:-57.54,1+k,.38,dark,'y')
 }
 }
+let openedScreen,closedParts,openParts
+if(duo){
+ // The cover and camera sit on opposite leaves. Reuse the camera and
+ // engraving on the right leaf when switching to the inner display.
+ mesh(new T.BoxGeometry(.85,height-23,9.4),silver,-edge+.16,0,mid)
+ for(const side of [-1,1])mesh(new T.BoxGeometry(.16,height-25,.68),dark,side*(edge+.01),0,mid)
+ closedParts=phone.children.slice()
+ const w=164.6,h=117.8,b=5.56-5.2
+ loft([[w-1,h-1,11,b],[w,h,11.5,b+.55],[w,h,11.5,5],[w-1,h-1,11,5.56]],silver)
+ cap(w-1,h-1,11,5.56,dark)
+ cap(w-1,h-1,11,b,silver,true)
+ cap(77.2,112.3,9,b-.06,dark,true).position.x=-41.15
+ mesh(new T.BoxGeometry(.7,h-1,.15),dark,0,0,b-.06)
+ openedScreen=cap(2670*25.4/430,1878*25.4/430,8.8,5.59,material(inner))
+ openedScreen.material.onBeforeCompile=screen.material.onBeforeCompile
+ for(const part of closedParts){
+  if(part.position.z<back||part.name==="camera plateau"){
+   const other=part.clone()
+   other.position.x+=40.25
+   other.position.z+=b-back
+   phone.add(other)
+  }
+ }
+ key(w/2-.05,27,2.96,15,2.4,silver,'power',true).rotation.y=Math.PI/2
+ key(w/2-.23,-25,2.96,16,3.2,dark,'capture',true).rotation.y=Math.PI/2
+ for(const [id,y] of [['up',31],['down',18]])key(.05-w/2,y,2.96,10,2.4,silver,id,true)
+ key(41,-end+.56,2.96,9.2,2.65,dark)
+ openParts=phone.children.slice(closedParts.length)
+ for(const part of openParts)part.visible=false
+ $('fold').hidden=false
+ $('fold').onclick=()=>{
+  const open=toggleFold()
+  for(const part of closedParts)part.visible=!open
+  for(const part of openParts)part.visible=open
+  $('fold').textContent=open?'Fold':'Unfold'
+  resize()
+ }
+}
 let zoom=1,panX=0,panY=0,target=null,dirty=true,drag=null,pointers=new Map(),distance
 colorPicker($('finishes'),(name,color)=>{
  const light=!fiveC&&four&&!notch&&(name==='White'||name==='White & Silver'||['Silver','Gold','Rose Gold'].includes(name)||seven&&name==='(PRODUCT)RED')&&!model.includes(' SE')
@@ -477,7 +536,7 @@ function resize(){
  let w=innerWidth,h=innerHeight
  renderer.setPixelRatio(Math.min(devicePixelRatio,2.5));renderer.setSize(w,h)
  camera.aspect=w/h
- let available=Math.min(h-(w<620?153:135),h*.792,w*1.55)
+ let available=Math.min(h-(w<620?153:135),h*.792,w*(unfolded?.66:duo?1.24:1.55))
  camera.zoom=zoom*available/h*2*305*Math.tan(13*Math.PI/180)/(recent?height+1:flat?139:five?125:116)
  camera.setViewOffset(w,h,-panX,(w<620?7:22)-panY,w,h)
  camera.updateProjectionMatrix()
@@ -495,9 +554,13 @@ const ray=new T.Raycaster()
 function hit(e){
  ray.params.Line.threshold=.08
  ray.setFromCamera({x:e.clientX/innerWidth*2-1,y:1-e.clientY/innerHeight*2},camera)
- let h=ray.intersectObjects(phone.children)[0]
+ let h=ray.intersectObjects(duo?(unfolded?openParts:closedParts):phone.children)[0]
  if(!h)return {}
  let {x,y,z}=phone.worldToLocal(h.point)
+ if(h.object===openedScreen){
+  const u=h.uv.x*2
+  return {id:u<1?'launcher':'screen',x:(u<1?u:u-1)*320,y:(1-h.uv.y)*fullHeight-topInset}
+ }
  if(h.object===screen)return {id:'screen',x:h.uv.x*320,y:(1-h.uv.y)*fullHeight-topInset}
  if(!notch&&z>5&&Math.hypot(x,y+(flat?60.1:five?53.2:45.7))<7.7)return {id:'home'}
  if(flat)return {id:h.object.name}
@@ -544,6 +607,7 @@ view.onpointermove=e=>{
  if(!drag.moved)return
  drag.last=e
  if(drag.pan){panX+=dx;panY+=dy;resize()}
+ else if(drag.id==='launcher')return
  else if(drag.id==='screen'){swipe(drag,hit(e),false)}
  else{
  target=null;phone.quaternion.premultiply(new T.Quaternion().setFromEuler(new T.Euler(...(e.shiftKey?[0,0,dx*.01]:[dy*.009,dx*.009,0]))));dirty=true
@@ -555,6 +619,7 @@ view.onpointerup=e=>{
  if(drag.ink)drag.ink(hit(e),true)
  else if(!drag.pan&&(!drag.held||drag.moved&&drag.id==='screen')){
  if(drag.id==='screen'){if(drag.moved)swipe(drag,hit(e),true);else action(drag.x,drag.y)}
+ else if(!drag.moved&&drag.id==='launcher')sideTap(drag.x,drag.y)
  else if(!drag.moved&&drag.id)hardware(drag.id,performance.now()-drag.time>900)
  }
  drag=null
@@ -582,7 +647,7 @@ function tick(){
   drag.held=hold(drag.x,drag.y)
  }
  let state=draw(drag)
- if(state){screen.material.map.needsUpdate=true;if(muteMark)muteMark.visible=state.silent;if(mute)mute.position.z=(recent?mid-1.1:flat?1:0)+(state.silent?.35:1.6);dirty=true}
+ if(state){(unfolded?openedScreen:screen).material.map.needsUpdate=true;if(muteMark)muteMark.visible=state.silent;if(mute)mute.position.z=(recent?mid-1.1:flat?1:0)+(state.silent?.35:1.6);dirty=true}
  if(dirty){
  $('front').classList.toggle('active',Math.abs(phone.quaternion.w)>.999)
  $('back').classList.toggle('active',Math.abs(phone.quaternion.y)>.999)

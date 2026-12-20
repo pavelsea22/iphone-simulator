@@ -35,7 +35,16 @@ const devices=[
  ['16',2024,'18.0',128,'A3081',71.6,147.6,7.8,1179,2556],
  ['16 Pro',2024,'18.0',128,'A3083',71.5,149.6,8.25,1206,2622],
  ['16 Pro Max',2024,'18.0',256,'A3084',77.6,163,8.25,1320,2868],
- ['16e',2025,'18.3',128,'A3212',71.5,146.7,7.8,1170,2532]
+ ['16e',2025,'18.3',128,'A3212',71.5,146.7,7.8,1170,2532],
+ ['17',2025,'26.0',256,'A3258',71.5,149.6,7.95,1206,2622],
+ ['17 Pro',2025,'26.0',256,'A3256',71.9,150,8.75,1206,2622],
+ ['17 Pro Max',2025,'26.0',256,'A3257',78,163.4,8.75,1320,2868],
+ ['17e',2026,'26.3',256,'A3575',71.5,146.7,7.8,1170,2532],
+ // The unreleased base 18 uses the 17 chassis as a concept.
+ ['18',2026,'27.0',256,'Concept',71.5,149.6,7.95,1206,2622],
+ ['18 Pro',2026,'27.0',256,'A3472',71.9,150,8.75,1206,2622],
+ ['18 Pro Max',2026,'27.0',256,'A3473',78,163.4,8.75,1320,2868],
+ ['Duo',2026,'27.0',256,'A3447',84.1,117.8,11.3,1398,2034]
 ]
 const firstDevice=models.length
 const widgetLayout=[33,1,2,3,13,10,26,8,29,28,35,18,6,32,30,11,7,38,40,36,31,5,37,17,34,9,21]
@@ -47,9 +56,10 @@ const index=Math.max(0,models.findIndex(([name])=>name===selected))
 export const [model,version,capacity,serial,layout]=models[index]
 export const fiveC=model==='iPhone 5c'
 const device=fiveC?undefined:devices[index-firstDevice]
-export const panel=device?.slice(8),gen=parseInt(model.slice(7))||0
-export const se=model.includes(' SE'),pro=model.includes(' Pro'),mini=model.endsWith(' mini'),single=model==='iPhone 16e'
-export const island=gen===14&&pro||gen>=15&&!single, actionButton=gen===15&&pro||gen===16, capture=gen===16&&!single
+export const duo=model==='iPhone Duo'
+export const panel=device?.slice(8),gen=duo?18:parseInt(model.slice(7))||0
+export const se=model.includes(' SE'),pro=model.includes(' Pro'),mini=model.endsWith(' mini'),single=/^iPhone 1[67]e$/.test(model)
+export const island=gen===14&&pro||gen>=15&&!single, actionButton=!duo&&(gen===15&&pro||gen>=16), capture=gen>=16&&!single
 export const widgets=parseFloat(version.slice(4))>=14
 export const recent=!fiveC&&index>=7, seven=index===7, notch=!fiveC&&index>=9&&!se, eleven=!fiveC&&index>=10
 export const flat=!fiveC&&index>=6, year=fiveC?2013:device?.[1]??[2007,2008,2009,2010,2011,2012,2014,2016,2017,2017,2019][index]

@@ -363,7 +363,7 @@ for(const [model,year,version] of [['iPhone 7',2016,'10.0'],['iPhone 8',2017,'11
  goHome()
  sim.hardware('home',true);draw();has('Type a request');goHome()
 }
-assert.equal(sim.models.length,34)
+assert.equal(sim.models.length,42)
 boot('iPhone 5c')
 assert.equal(elements.year.textContent,2013)
 assert.deepEqual(Object.keys(sim.palette),['Blue','Green','Pink','Yellow','White'])
@@ -378,9 +378,9 @@ for(const [model,version] of sim.models.slice(12)){
   draw();has('Settings')
  }
  const tile=i=>tap(47+75*(i%4),(notch?61:51)+Math.floor(i/4)*(notch?82:75))
- const capture=model.startsWith('iPhone 16')&&!model.endsWith('e')
+ const capture=gen>=16&&!model.endsWith('e')
  assert.equal(!!sim.phone.getObjectByName('capture'),capture)
- assert.equal(sim.phone.children.filter(o=>o.geometry.type==='CylinderGeometry').length,model.includes('Pro')?3:!notch||model.endsWith('e')?1:2)
+ assert.equal(sim.phone.children.filter(o=>o.visible&&o.geometry.type==='CylinderGeometry').length,model.includes('Pro')?3:!notch||model.endsWith('e')?1:2)
  has('Camera');has('App Store')
  if(widgets){tap(77,75);has('Seattle');goHome()}
  tile(widgets?11:3);has('PHOTO')
@@ -392,6 +392,19 @@ for(const [model,version] of sim.models.slice(12)){
  sim.hardware('power');draw();sim.hardware('power');draw()
  has(notch?'Swipe up to open':'Press home to open');goHome()
 }
+// Duo switches display geometry and hit regions without resetting the app.
+boot('iPhone Duo')
+tap(272,225);has('PHOTO')
+elements.fold.onclick();draw();has('PHOTO')
+assert.equal(elements.fold.textContent,'Fold')
+const inside=sim.phone.children.find(o=>o.visible&&o.position.z===5.59)
+assert.equal(inside.material.map.image.width,2670)
+assert.equal(inside.material.map.image.height,1878)
+check(-40,0,5.59,'launcher');check(40,0,5.59,'screen')
+assert.equal(sim.phone.children.filter(o=>o.visible&&o.geometry.type==='CylinderGeometry').length,2)
+elements.fold.onclick();draw();has('PHOTO')
+assert.equal(elements.fold.textContent,'Unfold')
+check(0,0,5.59,'screen')
 // The last simulated pre-sketch OS and the first supported phone.
 boot('iPhone 6')
 tap(48,203);has('Notes');tap(275,42);assert(!texts.includes('Draw'))
@@ -436,7 +449,7 @@ assert.match(say('Do you remember my name?'),/Casey/)
 say('Cancel it')
 assert.doesNotMatch(say('Remind me'),/coffee|Maple Park/i)
 async function verify(){
- const counts=[1,2,2,2,2,2,5,3,6,4,2,6,4,4,3,6,6,4,4,6,6,5,5,3,6,4,4,5,4,4,5,4,4,2]
+ const counts=[1,2,2,2,2,2,5,3,6,4,2,6,4,4,3,6,6,4,4,6,6,5,5,3,6,4,4,5,4,4,5,4,4,2,5,3,3,3,3,4,4,2]
  for(const [i,[model]] of sim.models.entries()){
   boot(model)
   const names=Object.keys(sim.palette)
@@ -584,6 +597,6 @@ async function verify(){
  const origin={x:39,y:58},destination={x:119,y:58}
  sim.swipe(origin,destination,false);draw();sim.swipe(origin,destination,true);draw()
  assert.deepEqual(JSON.parse(localStorage.iphone09).board.grid.slice(0,2),[1,0])
- console.log('All 34 models, Home Screen editing and folders, Maps, location, Notes drawings, finishes, 3GS Spotlight, weather, hardware, apps, gestures, messaging and persistence passed.')
+ console.log('All 42 models, Home Screen editing and folders, Maps, location, Notes drawings, finishes, 3GS Spotlight, weather, hardware, apps, gestures, messaging and persistence passed.')
 }
 verify().then(()=>process.exit(),err=>{console.error(err);process.exit(1)})

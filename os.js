@@ -6,7 +6,7 @@ import {wallpaper,status8} from './ios8'
 import {parseReminder} from './ios5'
 import {weather,cities} from './weather'
 import {deviceWallpaper} from './modern'
-import {panel,gen,pro,single,capture,island,widgets,model,version,capacity,serial,year,four,ios5,five,recent,seven,notch,eleven,topInset,fullHeight,flat as hardwareFlat,fiveC,ios6,screenHeight,slots} from './models'
+import {duo,panel,gen,pro,single,capture,island,widgets,model,version,capacity,serial,year,four,ios5,five,recent,seven,notch,eleven,topInset,fullHeight,flat as hardwareFlat,fiveC,ios6,screenHeight,slots} from './models'
 import {c,box,txt,line,path,dot,grad,icon,iconsReady,apps,surface,fontFamily} from './display'
 import {reply,names} from './replies'
 const flat=hardwareFlat||fiveC
@@ -568,7 +568,7 @@ function tile(i,x,y){
   c.rotate(.045*Math.sin(Date.now()/65+i*2));c.translate(-x-28,-y-28)
  }
  if(flat){
-  c.save();c.translate(x,y);c.scale(.9,.9);homeIcon(i,0,0);c.restore()
+  c.save();c.translate(x+(duo?8:0),y);c.scale(duo?.62:.9,.9);homeIcon(i,0,0);c.restore()
   if(!(recent&&y>=screenHeight-80)){
    c.save()
    if(recent){c.shadowColor='#000a';c.shadowBlur=4;c.shadowOffsetY=1}
@@ -655,7 +655,11 @@ function home(){
   if(!paintWall())wallpaper()
   pages()
   const base=screenHeight-82
-  if(notch)box(8,base+9,304,76,'#fafaff57',27)
+  if(gen>=17){
+   box(7,base+8,306,78,'#ffffff90',30)
+   box(8,base+9,304,76,grad(base,76,'#a5b3cc','#657391','#8597b4'),29)
+   box(8,base+9,304,76,'#ffffff20',29)
+  }else if(notch)box(8,base+9,304,76,'#fafaff57',27)
   else box(0,base,320,82,recent?'#f6f7ff61':grad(base,82,'#a29bb9ef','#85859eef'))
   dockTiles(base+(notch?21:recent?15:8))
   if(gen>=14&&!editing&&!pageShift){
@@ -836,8 +840,8 @@ function gallery(){
 function takePhoto(){
  photos.push(photos.length);sound('photoShutter',()=>tone(100));notify('Saved to Camera Roll')
 }
-const tele=gen===11?2:gen===12?(model.endsWith('Max')?2.5:2):gen===16||model==='iPhone 15 Pro Max'?5:3
-const lenses=single?[1,2]:pro?(gen>=14?[.5,1,2,tele]:[.5,1,tele]):gen>=15?[.5,1,2]:[.5,1]
+const tele=gen>=17?8:gen===11?2:gen===12?(model.endsWith('Max')?2.5:2):gen===16||model==='iPhone 15 Pro Max'?5:3
+const lenses=single?[1,2]:pro?(gen>=17?[.5,1,2,4,tele]:gen>=14?[.5,1,2,tele]:[.5,1,tele]):gen>=15?[.5,1,2]:[.5,1]
 let lensZoom=1
 function cameraApp(){
  if(recent){
@@ -1780,6 +1784,40 @@ function lock(){
  txt(shutdown?'slide to power off':'slide to unlock',189,y+48,21,'#ccc',400)
  btn(20+slider,y+23,68,50,'➜',()=>{},shutdown?red:['#fff','#bbb','#999'],30)
 }
+// The open Duo keeps a launcher beside the active app. Copy it before
+// painting the main display so both panes use the same saved app layout.
+export let unfolded=false
+export const inner=duo?surface(2670,1878):null
+let sideTargets=[]
+export function toggleFold(){
+ unfolded=!unfolded;refresh=true
+ return unfolded
+}
+export function sideTap(x,y){
+ if(!unfolded||locked||sleep||shutdown||ringing||editing||controls||center)return
+ const item=sideTargets.find(t=>x>=t.x&&x<t.x+t.w&&y>=t.y&&y<t.y+t.h)
+ if(item){item.fn();refresh=true}
+}
+function drawLauncher(){
+ sideTargets=[]
+ inner.fillStyle='#020205';inner.fillRect(0,0,2670,1878)
+ if(sleep||shutdown)return
+ paintWall()
+ box(0,-topInset,320,fullHeight,'#05071a55')
+ txt(now.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'}),160,77,16)
+ txt(time(),160,144,54,'white',300)
+ if(!locked){
+  const list=app<0&&pageCount()>1?grid.slice(springPage?0:firstPage,springPage?firstPage:undefined):grid
+  const shortcuts=list.slice(0,16)
+  shortcuts.forEach((id,j)=>{
+   const x=40+80*(j%4),y=240+100*Math.floor(j/4)
+   c.save();c.translate(x,y);c.scale(.73,1.09);homeIcon(id,-28,-28);c.restore()
+   txt(folderName(id),x,y+47,12,'white',500,'center',74)
+   sideTargets.push({x:x-38,y:y-40,w:76,h:97,fn:()=>open(id)})
+  })
+ }
+ inner.drawImage(c.canvas,0,0,1335,1878)
+}
 export function draw(drag){
  const t=Date.now(),frame=performance.now(),a=Math.min(1,(frame-animation)/245)
  if(lift?.hover!==undefined&&!lift.grouping&&frame-lift.since>=400)moveIcon(null,lift,false)
@@ -1829,6 +1867,7 @@ export function draw(drag){
  if(banner&&t>expiry){banner='';refresh=true}
  if(!refresh&&a===1&&t-last<(editing||download||memoStart||playStart||app===8&&started||(app===4||app===28)&&page||deadline?50:1000))return
  last=t;refresh=a<1;targets=[];now=new Date()
+ if(unfolded)drawLauncher()
  box(0,-topInset,320,fullHeight,'#040507')
  if(!sleep){
  if(locked||shutdown)lock()
@@ -1882,8 +1921,10 @@ export function draw(drag){
  if(notch){
   if(island){
    const active=playing&&app!==15&&!locked&&!controls&&!center&&!ringing&&!shutdown
+   c.save()
+   if(gen>=18&&!active){c.translate(160,0);c.scale(duo?.53:.74,1);c.translate(-160,0)}
    box(active?91:108,-9,active?138:104,29,'black',15)
-   dot(197,5,7,'#0a0a11');dot(197,5,4,'#101125')
+   dot(197,5,7,'#0a0a11');dot(197,5,4,'#101125');c.restore()
    if(active){
     txt('♫',107,5,15,'#ff5471')
     for(let i=0;i<5;i++){const h=5+8*Math.abs(Math.sin(beat+i));box(209+i*2.5,5-h/2,1.6,h,'#ff5471',1)}
@@ -1899,6 +1940,12 @@ export function draw(drag){
   }
  }
  if(brightness<1)box(0,-topInset,320,fullHeight,'rgba(0,0,0,'+(1-brightness)+')')
+ }
+ if(unfolded){
+  inner.drawImage(c.canvas,1335,0,1335,1878)
+  const fold=inner.createLinearGradient(1310,0,1360,0)
+  fold.addColorStop(0,'#0000');fold.addColorStop(.48,'#0002');fold.addColorStop(.62,'#fff1');fold.addColorStop(1,'#fff0')
+  inner.fillStyle=fold;inner.fillRect(1310,0,50,1878)
  }
  return {silent}
 }
