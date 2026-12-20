@@ -1,4 +1,4 @@
-import {c,box,grad,surface,txt} from './display'
+import {radius,c,box,grad,surface,txt} from './display'
 import {version,topInset,fullHeight} from './models'
 
 export const liquid=parseFloat(version.slice(4))>=26
@@ -32,7 +32,7 @@ export function shadeGlass(){
 
 function outline(x,y,w,h,r,inset){
  c.beginPath()
- c.roundRect(x+inset,y+inset,w-2*inset,h-2*inset,Math.max(0,r-inset))
+ c.roundRect(x+inset,y+inset,w-2*inset,h-2*inset,radius(Math.max(0,r-inset)))
 }
 export function rim(x,y,w,h,r){
  c.save()

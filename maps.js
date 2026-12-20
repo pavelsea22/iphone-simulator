@@ -1,5 +1,5 @@
 import {liquid,glass,captureGlass} from './glass'
-import {c,box,txt,dot,line,path,grad} from './display'
+import {pixelScale,proportional,c,box,txt,dot,line,path,grad} from './display'
 import {flat,fiveC,recent,screenHeight as H} from './models'
 
 // Normalized Web Mercator coordinates. Wrap longitude at the date line.
@@ -28,8 +28,8 @@ export function createMaps({target,edit,blur,refresh}){
  const tiles=new Map()
  const mapEnd=liquid?H:bottom
  const world=()=>256*2**zoom
- const pixel=p=>[160+(wrap(p.x-center.x+.5)-.5)*world(),mid+(p.y-center.y)*world()]
- const point=(x,y)=>({x:wrap(center.x+(x-160)/world()),y:clamp(center.y+(y-mid)/world(),0,1)})
+ const pixel=p=>[160+(wrap(p.x-center.x+.5)-.5)*world()*pixelScale,mid+(p.y-center.y)*world()]
+ const point=(x,y)=>({x:wrap(center.x+(x-160)/(world()*pixelScale)),y:clamp(center.y+(y-mid)/world(),0,1)})
  function pan(dx,dy){
   center=point(160-dx,mid-dy)
   refresh()
@@ -61,13 +61,14 @@ export function createMaps({target,edit,blur,refresh}){
  }
  function streets(){
   const z=Math.min(19,Math.floor(zoom+.14)),n=2**z,size=world()/n
-  const x0=160-center.x*world(),y0=mid-center.y*world()
+  const tileWidth=size*pixelScale
+  const x0=160-center.x*world()*pixelScale,y0=mid-center.y*world()
   let loaded=0,failed=0
   box(0,top,320,mapEnd-top,'#e8e6df')
   for(let j=Math.max(0,Math.floor((top-y0)/size));j<n&&y0+j*size<mapEnd;j++)
-   for(let i=Math.floor(-x0/size);x0+i*size<320;i++){
-    const t=tile(z,(i%n+n)%n,j),x=x0+i*size,y=y0+j*size
-    if(t.ready){c.drawImage(t.img,x,y,size+.5,size+.5);loaded++}
+   for(let i=Math.floor(-x0/tileWidth);x0+i*tileWidth<320;i++){
+    const t=tile(z,(i%n+n)%n,j),x=x0+i*tileWidth,y=y0+j*size
+    if(t.ready){c.drawImage(t.img,x,y,tileWidth+.5,size+.5);loaded++}
     else{
      // Keep the coarser map visible during zoom without fetching extra tiles.
      if(t.failed)failed++
@@ -76,7 +77,7 @@ export function createMaps({target,edit,blur,refresh}){
       const parent=tiles.get((z-depth)+'/'+(col>>depth)+'/'+(j>>depth))
       if(!parent?.ready)continue
       const factor=2**depth,part=256/factor
-      c.drawImage(parent.img,(col%factor)*part,(j%factor)*part,part,part,x,y,size+.5,size+.5)
+      c.drawImage(parent.img,(col%factor)*part,(j%factor)*part,part,part,x,y,tileWidth+.5,size+.5)
       loaded++;break
      }
     }
@@ -161,7 +162,7 @@ export function createMaps({target,edit,blur,refresh}){
     left=Math.min(left,dx);right=Math.max(right,dx)
     up=Math.min(up,dy);down=Math.max(down,dy)
    }
-   zoom=clamp(Math.log2(Math.min(210/(right-left),(bottom-top-180)/(down-up))/256),2,17)
+   zoom=clamp(Math.log2(Math.min(210/(pixelScale*(right-left)),(bottom-top-180)/(down-up))/256),2,17)
    center={x:wrap(origin.x+(left+right)/2),y:origin.y+(up+down)/2}
    pan(-12,-50)
    route={points,center,zoom,steps,summary:miles(r.distance)+'  ·  '+Math.max(1,Math.round(r.duration/60))+' min'}
@@ -173,7 +174,7 @@ export function createMaps({target,edit,blur,refresh}){
   center=project(...route.steps[i].maneuver.location);zoom=16.5;pan(0,-40)
  }
  function scaleBar(){
-  const meters=40075016.69*Math.cos(coords(center)[1]*rad)/world()
+  const meters=40075016.69*Math.cos(coords(center)[1]*rad)/(world()*pixelScale)
   const distance=[.01,.02,.05,.1,.2,.5,1,2,5,10,20,50,100,200,500,1000,2000].filter(d=>d*1609.344<meters*92).pop()
   const length=distance?distance*1609.344/meters:10/meters
   const label=distance?distance+' mi':'33 ft'
@@ -299,10 +300,10 @@ export function createMaps({target,edit,blur,refresh}){
    captureGlass()
    for(const [label,fn,i] of [['+',()=>scale(160,mid,1),0],['−',()=>scale(160,mid,-1),1],['',()=>locationSheet={},2]]){
     const cy=top+12+i*40
-    if(liquid)glass(272,cy,39,38,19,'#ffffffd9',true)
+    if(liquid)proportional(291.5,()=>glass(272,cy,39,38,19,'#ffffffd9',true))
     else{box(272,cy+2,39,38,'#0002',10);box(272,cy,39,38,'#fffffff2',10)}
     txt(label,292,cy+19,25,blue,400)
-    if(i===2)path('M282 '+(cy+18)+'l20 -9 -9 21 -2 -10Z',blue)
+    if(i===2)proportional(292,()=>path('M282 '+(cy+18)+'l20 -9 -9 21 -2 -10Z',blue))
     target(272,cy,39,38,fn)
    }
    const ay=bottom-(pin?128:17)

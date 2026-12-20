@@ -1,7 +1,7 @@
 import {classic} from './os3icons'
 import {flatIcon} from './ios8'
 import artwork from './icons.json'
-import {widgets,panel,year,recent,seven,notch,eleven,topInset,fullHeight,flat as hardwareFlat,fiveC,five,screenHeight,four,ios5,modern,utilities} from './models'
+import {duo,widgets,panel,year,recent,seven,notch,eleven,topInset,fullHeight,flat as hardwareFlat,fiveC,five,screenHeight,four,ios5,modern,utilities} from './models'
 export function surface(w,h,s=1){
  const a=document.createElement('canvas');a.width=w*s;a.height=h*s
  const c=a.getContext('2d');c.scale(s,s);c.textBaseline='middle'
@@ -10,15 +10,34 @@ export function surface(w,h,s=1){
 const flat=hardwareFlat||fiveC
 export const c=panel?surface(...panel):notch?(eleven?surface(828,1792):surface(1125,2436)):fiveC?surface(640,1136):flat?surface(750,1334):surface(320,screenHeight,four?2:1)
 if(flat){c.scale(c.canvas.width/320,c.canvas.height/fullHeight);c.translate(0,topInset)}
+// The layout uses 320 logical units across. Duo's cover and each inner
+// pane are wider, so keep anchors in layout units but draw artwork 1:1.
+export let pixelScale=1
+export function setPaneSize(width,height){
+ pixelScale=320*height/(fullHeight*width)
+}
+if(duo)setPaneSize(...panel)
+export function proportional(anchor,paint){
+ if(pixelScale===1)return paint()
+ const scale=pixelScale
+ c.save();c.translate(anchor,0);c.scale(scale,1);c.translate(-anchor,0)
+ pixelScale=1 // Child glyphs inherit the corrected coordinate system.
+ try{return paint()}finally{pixelScale=scale;c.restore()}
+}
+export function radius(r){return pixelScale===1?r:{x:r*pixelScale,y:r}}
 export function grad(y,h,...colors){
  const g=c.createLinearGradient(0,y,0,y+h);colors.forEach((v,i)=>g.addColorStop(i/(colors.length-1),v));return g
 }
-export function box(x,y,w,h,f,r=0){c.fillStyle=f;c.beginPath();c.roundRect(x,y,w,h,r);c.fill()}
+export function box(x,y,w,h,f,r=0){c.fillStyle=f;c.beginPath();c.roundRect(x,y,w,h,radius(r));c.fill()}
 export const fontFamily=recent?'px -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif':four?'px "Helvetica Neue",Helvetica,Arial,sans-serif':'px Helvetica,Arial,sans-serif'
 export function txt(t,x,y,size=16,f='white',weight=600,align='center',max=315){
- c.fillStyle=f;c.textAlign=align;c.font=weight+' '+size+fontFamily;c.fillText(t,x,y,max)
+ c.fillStyle=f;c.textAlign=align;c.font=weight+' '+size+fontFamily;if(pixelScale===1)c.fillText(t,x,y,max)
+ else{
+  c.save();c.scale(pixelScale,1)
+  c.fillText(t,x/pixelScale,y,max/pixelScale);c.restore()
+ }
 }
-export function dot(x,y,r,f){c.fillStyle=f;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill()}
+export function dot(x,y,r,f){c.fillStyle=f;c.beginPath();c.ellipse(x,y,r*pixelScale,r,0,0,Math.PI*2);c.fill()}
 export function line(p,f,w=1){c.strokeStyle=f;c.lineWidth=w;c.stroke(new Path2D(p))}
 export function path(p,f){c.fillStyle=f;c.fill(new Path2D(p))}
 export const apps=['Text','Calendar','Photos','Camera','YouTube','Stocks','Maps','Weather','Clock','Calculator','Notes','Settings','Phone','Mail','Safari','iPod','Contacts','iTunes','App Store','Compass','Voice Memos','Utilities','Torch','Dice','Convert','Piano','Reminders','Game Center','Videos','Newsstand','Passbook']
@@ -62,6 +81,7 @@ export const iconsReady=Promise.all(apps.map((name,id)=>{
  })
 }))
 export function icon(i,x,y,d){
+ if(pixelScale!==1)return proportional(x+28.5,()=>icon(i,x,y,d))
  if(flat){
   if(!tiles[i])return flatIcon(i,x,y,d)
   c.save();c.beginPath();c.roundRect(x,y,57,57,13);c.clip()

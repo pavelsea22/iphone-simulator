@@ -17,8 +17,14 @@ function addColorStop(position,color){
  assert(position>=0&&position<=1)
  if(color.startsWith('#'))assert.match(color,/^#(?:[a-f0-9]{3,4}|[a-f0-9]{6}|[a-f0-9]{8})$/i)
 }
+const glyphs=new Map()
 global.document={
- createElement:()=>({getContext(){return new Proxy({canvas:this,drawImage:img=>{if(img?.width===160&&img.height===347)glassCopies++;if(img?.name)images.push(img.name)},fill:()=>paints++,stroke:()=>paints++,measureText:s=>({width:s.length*8}),fillText:t=>texts.push(String(t)),createLinearGradient:()=>({addColorStop})},{get:(o,k)=>o[k]??noop})}}),
+ createElement:()=>({getContext(){
+  let ratio=1
+  const stack=[]
+  return new Proxy({canvas:this,
+   scale(x,y){ratio*=x/y},save(){stack.push(ratio)},restore(){ratio=stack.pop()??1},
+   drawImage:img=>{if(img?.width===160&&img.height===347)glassCopies++;if(img?.name)images.push(img.name)},fill:()=>paints++,stroke:()=>paints++,measureText:s=>({width:s.length*8}),fillText:t=>{texts.push(String(t));glyphs.set(String(t),ratio)},createLinearGradient:()=>({addColorStop})},{get:(o,k)=>o[k]??noop})}}),
  getElementById:id=>elements[id]??={focus:noop,blur:noop,setPointerCapture:noop,style:{},classList:{toggle:noop}},addEventListener:noop
 }
 const main=fs.readFileSync('main.js','utf8').replace(/const renderer=.*/, 'const renderer={setSize:noop,setPixelRatio:noop,render(){scene.updateMatrixWorld();camera.updateMatrixWorld()}}')
@@ -415,6 +421,23 @@ assert.equal(sim.phone.children.filter(o=>o.visible&&o.geometry.type==='Cylinder
 elements.fold.onclick();draw();has('PHOTO')
 assert.equal(elements.fold.textContent,'Unfold')
 check(0,0,5.59,'screen')
+// Measure the final glyph aspect after the cover texture is resampled
+// into either half of the wider inner display.
+sim.hardware('home');draw()
+for(const open of [false,true]){
+ if(open)elements.fold.onclick()
+ const factor=open?(1335/1878)/(1398/2034):1
+ glyphs.clear();draw()
+ function square(label){
+  assert(Math.abs(glyphs.get(label)*factor-1)<.001,'Stretched Duo glyphs: '+label)
+ }
+ square('Search');square('Settings');square('Weather')
+ square(texts.find(t=>/^\d+:\d\d$/.test(t)))
+ tap(160,552);has('Search apps');square('Search apps');square('Q')
+ typeText('camera');draw();has('Camera');square('Camera')
+ tap(296,150);has('PHOTO')
+ sim.hardware('home');draw()
+}
 // The last simulated pre-sketch OS and the first supported phone.
 boot('iPhone 6')
 tap(48,203);has('Notes');tap(275,42);assert(!texts.includes('Draw'))
