@@ -189,7 +189,15 @@ function shade(){sim.swipe({x:150,y:10},{x:150,y:320},true);draw()}
 function pressKey(key){assert(sim.typing({key,preventDefault:noop}),key)}
 function typeText(value){for(const key of value)pressKey(key)}
 function enter(value){typeText(value);pressKey('Enter');draw()}
-boot('iPhone 4');shade();assert(!texts.includes('Notification Center'))
+boot('iPhone 4');shade();assert(!texts.includes('AAPL'))
+for(const model of ['iPhone 4S','iPhone 5']){
+ boot(model)
+ for(const [x,y,label] of [[4,27,'Open-Meteo'],[315,95,'Open-Meteo'],[4,103,'Stocks'],[315,171,'Stocks']]){
+  shade();has('AAPL');has('YHOO');assert(!texts.includes('Notification Center'))
+  tap(x,y);assert(texts.some(t=>t.startsWith(label)),model+' widget at '+y)
+  home()
+ }
+}
 boot('iPhone 4S')
 checkTile(15,'Music');checkTile(26,'Reminders');checkTile(27,'Game Center')
 for(const label of ['Messages','Reminders','Game Center','Newsstand','Videos','Music'])has(label)
@@ -201,9 +209,9 @@ const press={pointerId:1,clientX:(homePoint.x+1)*600,clientY:(1-homePoint.y)*450
 elements.view.onpointerdown(press);clock+=800;sim.tick();elements.view.onpointerup(press);draw();has('Siri')
 enter('Remind me to buy milk in 5 seconds')
 home();clock+=6000;draw();has('Reminder: buy milk')
-shade();has('Notification Center');has('buy milk');tap(100,202);has('My List');has('buy milk')
+shade();has('AAPL');has('buy milk');tap(100,202);has('My List');has('buy milk')
 tap(30,146);home();boot('iPhone 4S');shade();has('No New Notifications')
-sim.swipe({x:150,y:460},{x:150,y:63},true);draw();assert(!texts.includes('Notification Center'))
+sim.swipe({x:150,y:460},{x:150,y:63},true);draw();assert(!texts.includes('AAPL'))
 sim.hardware('home',true);enter('Text Maya hello');has('Maya');has('hello|')
 sim.action(278,460);home();clock+=6000;draw();shade();has('Maya • Messages');tap(290,204);has('No New Notifications')
 home();tap(280,222);has('Game Center');tap(160,190);has('Score  0');tap(160,286);has('Score  1')

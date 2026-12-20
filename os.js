@@ -1301,6 +1301,7 @@ function quietSettings(){
  txt('While locked, messages and reminders',160,flat?387:337,15,'#41516b')
  txt('arrive silently in Notification Center.',160,flat?407:357,15,'#41516b')
 }
+const quotes=[['AAPL','122.04','+1.15'],['GOOG','522.70','−2.61'],['YHOO','27.13','+0.19']]
 function other(){
  switch(app){
  case 4:case 28:
@@ -1308,7 +1309,7 @@ function other(){
  if(!page)['Sunset on the Sound','Moonrise','Golden Hour'].forEach((n,j)=>row(65+70*j,n,'Landscape • Tap to play',()=>page=j+1))
  else{landscape(page,100,300);dot(110+70*Math.sin(Date.now()/2200),167,8,'#fff9');btn(80,410,160,45,'Stop',()=>page=0)}break
  case 5:
- bar('Stocks');['AAPL','GOOG','YHOO'].forEach((s,i)=>row(65+i*55,s,['122.04   +1.15','522.70   −2.61','27.13   +0.19'][i],()=>stock=i,55))
+ bar('Stocks');quotes.forEach(([s,price,change],i)=>row(65+i*55,s,price+'   '+change,()=>stock=i,55))
  box(0,230,320,250+extra,grad(230,250+extra,'#244b7a','#001024'));txt(['Apple','Google','Yahoo!'][stock]+' · '+year+' demo',160,258)
  for(let j=0;j<9;j++)box(0,288+j*21,320,1,'#fff3')
  let p='M0 412';for(let x=0;x<=320;x+=4)p+='L'+x+' '+(407+Math.sin(x*.08+stock)*21+Math.cos(x*41)*10-x*(.26-stock*.14));line(p,'#8bd9ff',2);break
@@ -1497,6 +1498,33 @@ function checkAlerts(t){
   tone(660,.25);tone(990,.35,.14)
  }
 }
+// iOS 5 and 6 use matching recessed widgets directly below the status bar.
+const widgetHeight=70,weatherY=26,stocksY=weatherY+widgetHeight+6
+function classicWidgets(){
+ for(const y of [weatherY,stocksY]){
+  box(0,y+1,320,widgetHeight,'#ffffff52',5)
+  box(0,y,320,widgetHeight,grad(y,widgetHeight,'#10141cca','#222732d9','#151921db'),5)
+ }
+ const w=conditionsFor(),today=w.days[0],y=weatherY+widgetHeight/2
+ txt(w.label,8,y-9,13,'#ddd',500,'left',119)
+ txt(cities[city],8,y+9,18,'white',600,'left',119)
+ txt(w.symbol,160,y,43)
+ if(today){
+  txt('H: '+today.high,211,y-9,13,'white',500,'left',46)
+  txt('L: '+today.low,211,y+9,13,'white',500,'left',46)
+ }
+ txt(w.temp,314,y,34,'white',300,'right',56)
+ target(0,weatherY,320,widgetHeight,()=>open(7))
+ box(160,stocksY+13,1,44,'#ffffff20')
+ for(const [j,i] of [0,2].entries()){
+  const [ticker,price,change]=quotes[i],x=j*160
+  txt(ticker,x+14,stocksY+27,17,'white',700,'left')
+  txt(price,x+146,stocksY+27,17,'white',600,'right')
+  txt('NASDAQ',x+14,stocksY+46,11,'#ddd',500,'left')
+  txt('▲ '+change.slice(1),x+146,stocksY+46,13,'#8de693',600,'right')
+  target(x,stocksY,160,widgetHeight,()=>{stock=i;open(5)})
+ }
+}
 function notificationCenter(offset=0){
  targets=[]
  const modernCenter=iosMajor>=16
@@ -1525,14 +1553,7 @@ function notificationCenter(offset=0){
  box(0,20,320,bodyHeight,grad(20,bodyHeight,'#555963','#282c35'))
  for(let j=20;j<screenHeight;j+=4)box(0,j,320,1,'#ffffff09')
  for(let x=0;x<320;x+=4)box(x,20,1,bodyHeight,'#0001')
- txt('Notification Center',160,41,18)
- box(8,62,304,62,grad(62,62,'#7599ba','#365473'),6)
- const w=conditionsFor()
- txt(w.symbol,41,93,34);txt(cities[city],74,85,19,'white',600,'left')
- txt(w.label,74,106,12,'white',400,'left');txt(w.temp,270,93,27)
- target(8,62,304,62,()=>open(7))
- box(8,131,304,33,'#14181dc9',5);txt('AAPL   122.04       YHOO   27.13',160,148,15,'#9eee9c')
- target(8,131,304,33,()=>open(5))
+ classicWidgets()
  }
  const items=[]
  unread.forEach((n,i)=>{
@@ -1544,7 +1565,7 @@ function notificationCenter(offset=0){
  centerPage=Math.min(centerPage,Math.max(0,Math.ceil(items.length/4)-1))
  if(!items.length)txt('No New Notifications',160,modernCenter?324:272,modernCenter?14:18,'#ccd1dc')
  items.slice(centerPage*4,centerPage*4+4).forEach((item,j)=>{
-  let y=(modernCenter?290:flat?74:174)+j*60
+  let y=(modernCenter?290:flat?74:stocksY+widgetHeight+6)+j*60
   if(liquid)glass(8,y,304,56,22,'#132138a8',true)
   else box(8,y,304,56,'#0005',5)
   txt(item.label,18,y+16,15,'#fff',700,'left',242);txt(item.body,18,y+37,14,'#e6ebf4',400,'left',242)
