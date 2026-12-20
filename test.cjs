@@ -1,7 +1,7 @@
 const fs=require('fs'),cp=require('child_process'),assert=require('node:assert/strict')
 require('./media.js')
 require('./wallpapers.js')
-let images=[],paints=0,texts=[],elements={},noop=()=>{},clock=Date.now()
+let glassCopies=0,images=[],paints=0,texts=[],elements={},noop=()=>{},clock=Date.now()
 Date.now=()=>clock
 const epoch=clock;global.performance={now:()=>clock-epoch}
 global.localStorage={}
@@ -18,7 +18,7 @@ function addColorStop(position,color){
  if(color.startsWith('#'))assert.match(color,/^#(?:[a-f0-9]{3,4}|[a-f0-9]{6}|[a-f0-9]{8})$/i)
 }
 global.document={
- createElement:()=>({getContext(){return new Proxy({canvas:this,drawImage:img=>{if(img?.name)images.push(img.name)},fill:()=>paints++,stroke:()=>paints++,measureText:s=>({width:s.length*8}),fillText:t=>texts.push(String(t)),createLinearGradient:()=>({addColorStop})},{get:(o,k)=>o[k]??noop})}}),
+ createElement:()=>({getContext(){return new Proxy({canvas:this,drawImage:img=>{if(img?.width===160&&img.height===347)glassCopies++;if(img?.name)images.push(img.name)},fill:()=>paints++,stroke:()=>paints++,measureText:s=>({width:s.length*8}),fillText:t=>texts.push(String(t)),createLinearGradient:()=>({addColorStop})},{get:(o,k)=>o[k]??noop})}}),
  getElementById:id=>elements[id]??={focus:noop,blur:noop,setPointerCapture:noop,style:{},classList:{toggle:noop}},addEventListener:noop
 }
 const main=fs.readFileSync('main.js','utf8').replace(/const renderer=.*/, 'const renderer={setSize:noop,setPixelRatio:noop,render(){scene.updateMatrixWorld();camera.updateMatrixWorld()}}')
@@ -370,8 +370,18 @@ assert.deepEqual(Object.keys(sim.palette),['Blue','Green','Pink','Yellow','White
 has('Messages');has('Passbook');has('Music')
 tap(47,351);assert(texts.some(t=>t.startsWith('iOS 7.0')));home()
 for(const [model,version] of sim.models.slice(12)){
+ glassCopies=0
  boot(model)
  const {notch,widgets,gen}=sim
+ const hasGlass=parseFloat(version.slice(4))>=26
+ assert.equal(glassCopies>0,hasGlass,model+' glass backdrop')
+ if(hasGlass){
+  const before=glassCopies
+  sim.draw(null,new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),.4))
+  assert(glassCopies>before,model+' redraw on tilt')
+  sim.swipe({x:270,y:6},{x:270,y:190},true);draw();has('Wi-Fi')
+  sim.hardware('home');draw();has('Settings')
+ }
  const goHome=()=>{
   if(notch)sim.swipe({x:160,y:664},{x:160,y:484},true)
   else sim.hardware('home')
@@ -597,6 +607,6 @@ async function verify(){
  const origin={x:39,y:58},destination={x:119,y:58}
  sim.swipe(origin,destination,false);draw();sim.swipe(origin,destination,true);draw()
  assert.deepEqual(JSON.parse(localStorage.iphone09).board.grid.slice(0,2),[1,0])
- console.log('All 42 models, Home Screen editing and folders, Maps, location, Notes drawings, finishes, 3GS Spotlight, weather, hardware, apps, gestures, messaging and persistence passed.')
+ console.log('All 42 models, Liquid Glass, Home Screen editing and folders, Maps, location, Notes drawings, finishes, 3GS Spotlight, weather, hardware, apps, gestures, messaging and persistence passed.')
 }
 verify().then(()=>process.exit(),err=>{console.error(err);process.exit(1)})

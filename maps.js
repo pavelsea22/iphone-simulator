@@ -1,3 +1,4 @@
+import {liquid,glass,captureGlass} from './glass'
 import {c,box,txt,dot,line,path,grad} from './display'
 import {flat,fiveC,recent,screenHeight as H} from './models'
 
@@ -25,6 +26,7 @@ export function createMaps({target,edit,blur,refresh}){
  let results=null,query='',message='',request,lastRoute=-Infinity,lastTap
  let locationSheet=null
  const tiles=new Map()
+ const mapEnd=liquid?H:bottom
  const world=()=>256*2**zoom
  const pixel=p=>[160+(wrap(p.x-center.x+.5)-.5)*world(),mid+(p.y-center.y)*world()]
  const point=(x,y)=>({x:wrap(center.x+(x-160)/world()),y:clamp(center.y+(y-mid)/world(),0,1)})
@@ -61,8 +63,8 @@ export function createMaps({target,edit,blur,refresh}){
   const z=Math.min(19,Math.floor(zoom+.14)),n=2**z,size=world()/n
   const x0=160-center.x*world(),y0=mid-center.y*world()
   let loaded=0,failed=0
-  box(0,top,320,bottom-top,'#e8e6df')
-  for(let j=Math.max(0,Math.floor((top-y0)/size));j<n&&y0+j*size<bottom;j++)
+  box(0,top,320,mapEnd-top,'#e8e6df')
+  for(let j=Math.max(0,Math.floor((top-y0)/size));j<n&&y0+j*size<mapEnd;j++)
    for(let i=Math.floor(-x0/size);x0+i*size<320;i++){
     const t=tile(z,(i%n+n)%n,j),x=x0+i*size,y=y0+j*size
     if(t.ready){c.drawImage(t.img,x,y,size+.5,size+.5);loaded++}
@@ -209,13 +211,15 @@ export function createMaps({target,edit,blur,refresh}){
   c.restore()
  }
  function control(x,y,w,label,fn,primary=false){
-  box(x,y,w,32,primary?blue:modern?'#e7f1ff':grad(y,32,'#fff','#c4d0df'),8)
+  if(liquid)glass(x,y,w,32,16,primary?blue:'#e7f1ff')
+  else box(x,y,w,32,primary?blue:modern?'#e7f1ff':grad(y,32,'#fff','#c4d0df'),8)
   txt(label,x+w/2,y+16,13,primary?'white':modern?'#006be3':'#213454',600,'center',w-6)
   target(x,y,w,32,fn)
  }
  function card(){
   const y=bottom-109
-  box(7,y+2,306,105,'#0002',15);box(7,y,306,105,'#fffffff7',15)
+  if(liquid)glass(7,y,306,105,24,'#ffffffe6',true)
+  else{box(7,y+2,306,105,'#0002',15);box(7,y,306,105,'#fffffff7',15)}
   target(7,y,306,105,()=>{})
   txt(pin.name,20,y+20,17,ink,600,'left',252)
   txt('×',291,y+18,22,'#657082');target(272,y,40,36,clear)
@@ -288,13 +292,15 @@ export function createMaps({target,edit,blur,refresh}){
  function draw(input,focus){
   const searching=!!results,y=searching||!recent?20:H-63
   if(!searching){
-   c.save();c.beginPath();c.rect(0,top,320,bottom-top);c.clip()
+   c.save();c.beginPath();c.rect(0,top,320,mapEnd-top);c.clip()
    const ready=streets()
    if(ready){markers();scaleBar()}
    c.restore()
+   captureGlass()
    for(const [label,fn,i] of [['+',()=>scale(160,mid,1),0],['−',()=>scale(160,mid,-1),1],['',()=>locationSheet={},2]]){
     const cy=top+12+i*40
-    box(272,cy+2,39,38,'#0002',10);box(272,cy,39,38,'#fffffff2',10)
+    if(liquid)glass(272,cy,39,38,19,'#ffffffd9',true)
+    else{box(272,cy+2,39,38,'#0002',10);box(272,cy,39,38,'#fffffff2',10)}
     txt(label,292,cy+19,25,blue,400)
     if(i===2)path('M282 '+(cy+18)+'l20 -9 -9 21 -2 -10Z',blue)
     target(272,cy,39,38,fn)
@@ -315,9 +321,10 @@ export function createMaps({target,edit,blur,refresh}){
     target(0,ry,320,h,()=>choose(p))
    })
   }
-  box(0,y,320,recent&&!searching?63:46,modern?'#fafafa':grad(y,46,'#d2deeb','#8197b3','#607591'))
+  if(!liquid)box(0,y,320,recent&&!searching?63:46,modern?'#fafafa':grad(y,46,'#d2deeb','#8197b3','#607591'))
   const sy=y+(recent&&!searching?13:6),w=searching?238:300
-  box(10,sy,w,34,modern?'#e7e8ed':'white',modern?10:17)
+  if(liquid)glass(10,sy-3,w,40,20,'#ffffffe0',!searching)
+  else box(10,sy,w,34,modern?'#e7e8ed':'white',modern?10:17)
   dot(27,sy+15,6,'#78808c');dot(27,sy+15,4,modern?'#e7e8ed':'white')
   line('M31 '+(sy+19)+'l5 5','#78808c',2)
   txt(searching?(input+(focus?'|':'' )||'Search Maps'):pin?.name||'Search Maps',43,sy+17,15,searching&&input?ink:'#606873',400,'left',w-40)

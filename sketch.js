@@ -1,3 +1,4 @@
+import {liquid,glass} from './glass'
 import {c,box,txt,dot,surface} from './display'
 import {screenHeight as H} from './models'
 
@@ -66,6 +67,7 @@ export function createSketch(strokes,save,refresh){
    txt(title,x+28,43,15,from.length?gold:'#bbb',500)
    if(from.length)target(x,20,58,45,()=>{to.push(from.pop());rebuild();save()})
   }
+  if(liquid)glass(254,26,61,34,17,'#ffde6380')
   txt('Done',285,43,16,gold,600)
   target(250,20,70,45,done)
   box(0,64,320,1,'#ddd')
@@ -77,7 +79,8 @@ export function createSketch(strokes,save,refresh){
    paint(temp,c)
    c.restore()
   }
-  box(0,bottom,320,98,'#f6f6f8');box(0,bottom,320,1,'#d5d5da')
+  if(liquid)glass(2,bottom,316,97,27,'#f9f9fbdd')
+  else{box(0,bottom,320,98,'#f6f6f8');box(0,bottom,320,1,'#d5d5da')}
   tools.forEach((name,i)=>{
    const x=6+i*61
    if(tool===i)box(x,bottom+7,59,34,'#ffe7a1',10)

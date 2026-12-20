@@ -646,7 +646,7 @@ function tick(){
  if(drag?.id==='screen'&&!drag.ink&&!drag.pan&&!drag.moved&&drag.held===undefined&&performance.now()-drag.time>=600){
   drag.held=hold(drag.x,drag.y)
  }
- let state=draw(drag)
+ let state=draw(drag,phone.quaternion)
  if(state){(unfolded?openedScreen:screen).material.map.needsUpdate=true;if(muteMark)muteMark.visible=state.silent;if(mute)mute.position.z=(recent?mid-1.1:flat?1:0)+(state.silent?.35:1.6);dirty=true}
  if(dirty){
  $('front').classList.toggle('active',Math.abs(phone.quaternion.w)>.999)
