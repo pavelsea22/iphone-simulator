@@ -1403,11 +1403,11 @@ function checkAlerts(t){
   tone(660,.25);tone(990,.35,.14)
  }
 }
-function notificationCenter(){
+function notificationCenter(offset=0){
  targets=[]
  if(flat){
   if(liquid){
-   shadeGlass()
+   shadeGlass(offset)
    glass(14,28,292,34,17,'#20294088',true)
    glass(today?16:160,30,144,30,15,'#ffffffed')
    if(today){
@@ -1887,7 +1887,7 @@ export function sideTap(x,y){
  const item=sideTargets.find(t=>x>=t.x&&x<t.x+t.w&&y>=t.y&&y<t.y+t.h)
  if(item){item.fn();refresh=true}
 }
-function drawLauncher(){
+function drawLauncher(shadeHeight){
  sideTargets=[]
  inner.fillStyle='#020205';inner.fillRect(0,0,2670,1878)
  if(sleep||shutdown)return
@@ -1904,6 +1904,10 @@ function drawLauncher(){
    txt(folderName(id),x,y+47,12,'white',500,'center',74)
    sideTargets.push({x:x-38,y:y-40,w:76,h:97,fn:()=>open(id)})
   })
+ }
+ if(shadeHeight>0){
+  c.save();c.beginPath();c.rect(0,-topInset,320,shadeHeight);c.clip()
+  shadeGlass();c.restore()
  }
  inner.drawImage(c.canvas,0,0,1335,1878)
 }
@@ -1957,7 +1961,10 @@ export function draw(drag,rotation){
  if(banner&&t>expiry){banner='';refresh=true}
  if(!refresh&&a===1&&t-last<(editing||download||memoStart||playStart||app===8&&started||(app===4||app===28)&&page||deadline?50:1000))return
  last=t;refresh=a<1;targets=[];now=new Date()
- if(unfolded)drawLauncher()
+ const pulling=ios5&&drag?.id==='screen'&&drag.moved&&drag.lastY!==undefined&&!locked&&!shutdown
+ const height=pulling?Math.max(0,Math.min(bodyHeight,(center?bodyHeight:0)+drag.lastY-drag.y)):0
+ const sheetOffset=duo?fullHeight*(height/bodyHeight-1):height-bodyHeight
+ if(unfolded)drawLauncher(pulling?fullHeight+sheetOffset:center||controls?fullHeight:0)
  box(0,-topInset,320,fullHeight,'#040507')
  if(!sleep){
  if(locked||shutdown)lock()
@@ -1984,11 +1991,12 @@ export function draw(drag,rotation){
  c.restore()
  }
  status()
- const pulling=ios5&&drag?.id==='screen'&&drag.moved&&drag.lastY!==undefined&&!locked&&!shutdown
  if(pulling){
-  const height=Math.max(0,Math.min(bodyHeight,(center?bodyHeight:0)+drag.lastY-drag.y))
-  c.save();c.beginPath();c.rect(0,20,320,bodyHeight);c.clip();c.translate(0,height-bodyHeight)
-  notificationCenter();c.restore();targets=[]
+  c.save();c.beginPath()
+  if(duo)c.rect(0,-topInset,320,fullHeight+sheetOffset)
+  else c.rect(0,20,320,bodyHeight)
+  c.clip();c.translate(0,sheetOffset)
+  notificationCenter(sheetOffset);c.restore();targets=[]
  }else if(center)notificationCenter()
  else if(flat&&banner){
   if(liquid){captureGlass(true);glass(4,0,312,66,23,'#111828d9',true)}

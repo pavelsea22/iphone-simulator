@@ -1,5 +1,5 @@
-import {radius,c,box,grad,surface,txt} from './display'
-import {version,topInset,fullHeight} from './models'
+import {pixelScale,radius,c,box,grad,surface,txt} from './display'
+import {duo,version,topInset,fullHeight} from './models'
 
 export const liquid=parseFloat(version.slice(4))>=26
 let lightX=0,lightY=0,backdrop,soft
@@ -11,11 +11,31 @@ export function lightChanged(q){
  lightX=x;lightY=y;return true
 }
 
-// Share a reduced backdrop among all panes in a layer. The two resampling
-// passes soften detail even in browsers without CanvasRenderingContext2D.filter.
+// Keep samples square on each Duo display. Successive small reductions
+// and expansions soften edges without relying on canvas filter support.
+const levels=[]
+let backdropOffset=0
+function blurPane(){
+ const width=320/pixelScale
+ let source=c.canvas
+ function resample(ctx){
+  ctx.drawImage(source,0,0,ctx.canvas.width,ctx.canvas.height)
+  source=ctx.canvas
+ }
+ for(let i=0;i<=5;i++){
+  const w=Math.round(width/2**i)
+  if(levels[i]?.canvas.width!==w)levels[i]=surface(w,Math.round(fullHeight/2**i))
+  resample(levels[i])
+ }
+ for(let i=4;i>=1;i--)resample(levels[i])
+ resample(backdrop)
+}
+
 export function captureGlass(blur=false){
  if(!liquid)return
  backdrop??=surface(160,Math.ceil(fullHeight/2))
+ backdropOffset=0
+ if(duo&&blur)return blurPane()
  const h=backdrop.canvas.height
  backdrop.drawImage(c.canvas,0,0,160,h)
  if(blur){
@@ -24,9 +44,11 @@ export function captureGlass(blur=false){
   backdrop.drawImage(soft.canvas,0,0,160,h)
  }
 }
-export function shadeGlass(){
+export function shadeGlass(offset=0){
  captureGlass(true)
- c.drawImage(backdrop.canvas,0,-topInset,320,fullHeight)
+ // The sheet moves over a stationary image, including inside refracting cards.
+ backdropOffset=offset
+ c.drawImage(backdrop.canvas,0,-topInset-offset,320,fullHeight)
  box(0,-topInset,320,fullHeight,'#080e208c')
 }
 
@@ -63,7 +85,7 @@ export function glass(x,y,w,h,r,tint='#ffffff42',refract=false){
    const sx=1.025+bend*11/w,sy=1.025+bend*11/h
    outline(x,y,w,h,r,d);c.clip()
    c.drawImage(backdrop.canvas,(x+w/2)*(1-sx)+lightX*(2+4*bend),
-    (y+h/2)*(1-sy)-topInset*sy+lightY*(2+4*bend),320*sx,fullHeight*sy)
+    (y+h/2)*(1-sy)-(topInset+backdropOffset)*sy+lightY*(2+4*bend),320*sx,fullHeight*sy)
   }
   c.restore()
  }

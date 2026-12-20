@@ -1,7 +1,7 @@
 const fs=require('fs'),cp=require('child_process'),assert=require('node:assert/strict')
 require('./media.js')
 require('./wallpapers.js')
-let glassCopies=0,images=[],paints=0,texts=[],elements={},noop=()=>{},clock=Date.now()
+let blurSamples=[],shadePositions=[],glassCopies=0,images=[],paints=0,texts=[],elements={},noop=()=>{},clock=Date.now()
 Date.now=()=>clock
 const epoch=clock;global.performance={now:()=>clock-epoch}
 global.localStorage={}
@@ -24,7 +24,10 @@ global.document={
   const stack=[]
   return new Proxy({canvas:this,
    scale(x,y){ratio*=x/y},save(){stack.push(ratio)},restore(){ratio=stack.pop()??1},
-   drawImage:img=>{if(img?.width===160&&img.height===347)glassCopies++;if(img?.name)images.push(img.name)},fill:()=>paints++,stroke:()=>paints++,measureText:s=>({width:s.length*8}),fillText:t=>{texts.push(String(t));glyphs.set(String(t),ratio)},createLinearGradient:()=>({addColorStop})},{get:(o,k)=>o[k]??noop})}}),
+   drawImage:(img,x,y,w,h)=>{
+    if(img?.height===22)blurSamples.push(img.width)
+    if(img?.height===347&&w===320&&h===693)shadePositions.push(y)
+    if(img?.width===160&&img.height===347)glassCopies++;if(img?.name)images.push(img.name)},fill:()=>paints++,stroke:()=>paints++,measureText:s=>({width:s.length*8}),fillText:t=>{texts.push(String(t));glyphs.set(String(t),ratio)},createLinearGradient:()=>({addColorStop})},{get:(o,k)=>o[k]??noop})}}),
  getElementById:id=>elements[id]??={focus:noop,blur:noop,setPointerCapture:noop,style:{},classList:{toggle:noop}},addEventListener:noop
 }
 const main=fs.readFileSync('main.js','utf8').replace(/const renderer=.*/, 'const renderer={setSize:noop,setPixelRatio:noop,render(){scene.updateMatrixWorld();camera.updateMatrixWorld()}}')
@@ -436,6 +439,18 @@ for(const open of [false,true]){
  tap(160,552);has('Search apps');square('Search apps');square('Q')
  typeText('camera');draw();has('Camera');square('Camera')
  tap(296,150);has('PHOTO')
+ sim.hardware('home');draw()
+ const samples=open?[15,15]:[15]
+ const pull={id:'screen',moved:true,x:110,y:5}
+ sim.swipe(pull,{x:110,y:305},false)
+ blurSamples=[];shadePositions=[];sim.draw(pull)
+ assert.deepEqual(blurSamples,samples)
+ assert(shadePositions.at(-1)>0,'Backdrop must compensate for sheet translation')
+ sim.swipe(pull,{x:110,y:305},true)
+ blurSamples=[];draw();has('Notifications');assert.deepEqual(blurSamples,samples)
+ sim.hardware('home');draw()
+ sim.swipe({x:270,y:6},{x:270,y:190},true)
+ blurSamples=[];draw();has('Wi-Fi');assert.deepEqual(blurSamples,samples)
  sim.hardware('home');draw()
 }
 // The last simulated pre-sketch OS and the first supported phone.
