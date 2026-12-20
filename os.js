@@ -368,11 +368,11 @@ function status(overlay=false){
   if(editing)return
   proportional(280,()=>{
    if(airplane)txt('✈',249,2,12,ink)
-   else for(let j=0;j<4;j++)box(243+j*3.4,4-j*2,2.6,3+j*2,ink,1)
+   else for(let j=0;j<4;j++)box(243+j*3.2,4-j*2,2.4,3+j*2,ink,1)
    if(wifi){
     for(let r of [2,4.5,7]){c.strokeStyle=ink;c.lineWidth=1.7;c.beginPath();c.arc(265,6,r,3.94,5.49);c.stroke()}
-   }else if(!airplane&&mobileData)txt(cellular,264,2,9,ink,600)
-   box(274,-3,20,10,ink,3);box(295,0,1.6,4,ink,1)
+   }else if(!airplane&&mobileData)txt(cellular,266,2,9.5,ink,600)
+   box(278,-3,20,10,ink,3);box(299,0,1.6,4,ink,1)
   })
   if(dnd())txt('☾',68,2,12,ink)
   return
