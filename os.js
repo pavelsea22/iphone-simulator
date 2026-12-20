@@ -8,7 +8,7 @@ import {wallpaper,status8} from './ios8'
 import {parseReminder} from './ios5'
 import {weather,cities} from './weather'
 import {deviceWallpaper} from './modern'
-import {iosMajor,duo,panel,gen,pro,single,capture,island,widgets,model,version,capacity,serial,year,four,ios5,five,recent,seven,notch,eleven,topInset,fullHeight,flat as hardwareFlat,fiveC,ios6,screenHeight,slots} from './models'
+import {cellular,iosMajor,duo,panel,gen,pro,single,capture,island,widgets,model,version,capacity,serial,year,four,ios5,five,recent,seven,notch,eleven,topInset,fullHeight,flat as hardwareFlat,fiveC,ios6,screenHeight,slots} from './models'
 import {proportional,pixelScale,setPaneSize,radius,c,box,txt,line,path,dot,grad,icon,iconsReady,apps,surface,fontFamily} from './display'
 import {reply,names} from './replies'
 const flat=hardwareFlat||fiveC
@@ -50,7 +50,7 @@ function toggleQuiet(){
 function save(){try{localStorage[storageKey]=JSON.stringify({city,alarm,ringtone,quiet,threads,unread,notes,pending,installed,board,reminders,dismissed,best,rounds,lastScore:deadline?data.lastScore:score})}catch{}}
 let app=-1,page=0,chat=-1,locked=false,sleep=false,shutdown=false,powerOff=false,silent=false,vol=10,muted=false,ac,refresh=true,targets=[],input='',focus=false,offset=0,limit=0,slider=0,banner='',expiry=0,alert=-1,animation=-Infinity,origin=[160,screenHeight/2],now=new Date(),last=0
 iconsReady.then(()=>{refresh=true})
-let month=new Date(),selected=month.getDate(),photo=-1,photos=[0,1,2,3,4,5],playing=false,track=0,beat=0,stopwatch=0,started=0,call=0,brightness=1,wifi=true,city=cities[data.city]?data.city:0,stock=0,calc='0',operand=0,op='',replace=false
+let month=new Date(),selected=month.getDate(),photo=-1,photos=[0,1,2,3,4,5],playing=false,track=0,beat=0,stopwatch=0,started=0,call=0,brightness=1,wifi=cellular==='E'||cellular==='3G',city=cities[data.city]?data.city:0,stock=0,calc='0',operand=0,op='',replace=false
 let background
 if(panel)background=deviceWallpaper()
 else if(typeof Image!=='undefined'&&globalThis.iphoneMedia){
@@ -371,17 +371,17 @@ function status(overlay=false){
    else for(let j=0;j<4;j++)box(243+j*3.4,4-j*2,2.6,3+j*2,ink,1)
    if(wifi){
     for(let r of [2,4.5,7]){c.strokeStyle=ink;c.lineWidth=1.7;c.beginPath();c.arc(265,6,r,3.94,5.49);c.stroke()}
-   }else if(!airplane)txt('LTE',263,2,8,ink)
+   }else if(!airplane&&mobileData)txt(cellular,264,2,9,ink,600)
    box(274,-3,20,10,ink,3);box(295,0,1.6,4,ink,1)
   })
   if(dnd())txt('☾',68,2,12,ink)
   return
  }
- if(flat)return status8(locked?'':time(),locked||app<0||center||app===siriId||app===7||app===9,wifi,dnd(),playing,airplane)
+ if(flat)return status8(locked?'':time(),locked||app<0||center||app===siriId||app===7||app===9,wifi,dnd(),playing,airplane,mobileData)
  box(0,0,320,20,app<0||locked?'#000':grad(0,20,'#333','#000'))
  for(let j=0;j<5;j++)box(4+j*3.6,15-j*2.5,2.6,2+j*2.5,'white')
  txt('AT&T',42,11,12)
- if(wifi){for(let i of [4,7,10]){c.strokeStyle='white';c.lineWidth=2;c.beginPath();c.arc(72,16,i,3.94,5.49);c.stroke()}}else txt(year===2007?'E':five?'LTE':'3G',72,11,12)
+ if(wifi){for(let i of [4,7,10]){c.strokeStyle='white';c.lineWidth=2;c.beginPath();c.arc(72,16,i,3.94,5.49);c.stroke()}}else txt(cellular,74,11,11)
  if(locked){
   line('M157 9V7A3 3 0 0 1 163 7V9','white',2)
   box(155,9,10,7,'white',1)
@@ -1343,7 +1343,7 @@ function other(){
    txt(value,288,y+22,14,'#888',400,'right',title==='About'?145:65)
    txt('›',302,y+21,24,'#bbb',400);target(0,y,320,43,fn)
   }
-  setting(82,'Airplane Mode',airplane?'On':'Off','#ff9500','✈',()=>{airplane=!airplane;wifi=!airplane})
+  setting(82,'Airplane Mode',airplane?'On':'Off','#ff9500','✈',toggleAirplane)
   setting(125,'Wi-Fi',wifi?'On':'Off','#007aff','◔',()=>wifi=!wifi)
   setting(168,'Bluetooth',bluetooth?'On':'Off','#007aff','ᛒ',()=>bluetooth=!bluetooth)
   setting(235,iosMajor>=15?'Focus':'Do Not Disturb',dnd()?'On':'Off','#5856d6','☾',()=>page=3)
@@ -1686,6 +1686,16 @@ function gameCenter(){
 }
 
 let controls=false,today=false,airplane=false,bluetooth=false,portrait=false
+let mobileData=true,wifiBeforeFlight=false
+function toggleAirplane(){
+ if(!airplane){wifiBeforeFlight=wifi;wifi=false}
+ else wifi=wifi||wifiBeforeFlight
+ airplane=!airplane
+}
+function toggleData(){
+ if(airplane){toggleAirplane();mobileData=true}
+ else mobileData=!mobileData
+}
 function modernControls(){
  targets=[]
  shadeGlass()
@@ -1706,13 +1716,13 @@ function modernControls(){
   symbol(name,x,y,on?'#087aff':'white',26)
   target(x-side/2,y-side/2,side,side,fn)
  }
- txt(airplane?'Airplane Mode':wifi?'AT&T   Wi-Fi':'AT&T',left,top-20,12,'white',500,'left')
+ txt(airplane?'Airplane Mode':wifi?'AT&T   Wi-Fi':mobileData?'AT&T   '+cellular:'AT&T',left,top-20,12,'white',500,'left')
  txt('100%',left+wide*2+8,top-20,12,'white',500,'right')
  panel(left,top,wide,wide)
  const right=left+2*step
  panel(right,top,wide,wide)
- ;[['✈',airplane,'#ff9500',()=>{airplane=!airplane;wifi=!airplane}],
-   ['cell',!airplane,'#34c759',()=>airplane=!airplane],
+ ;[['✈',airplane,'#ff9500',toggleAirplane],
+   ['cell',!airplane&&mobileData,'#34c759',toggleData],
    ['wifi',wifi,'#087fff',()=>wifi=!wifi],
    ['bluetooth',bluetooth,'#087fff',()=>bluetooth=!bluetooth]].forEach(([name,on,color,fn],i)=>{
   const x=left+wide*(i%2?.73:.27),y=top+wide*(i<2?.27:.73)
@@ -1804,13 +1814,13 @@ function panelCenter(){
  target(0,0,320,screenHeight,()=>controls=false)
  const panel=(x,y,w,h)=>box(x,top+y,w,h,'#05071099',16)
  panel(16,0,138,137);panel(166,0,138,137)
- ;[['✈',airplane,'#ff9800',()=>{airplane=!airplane;wifi=!airplane}],
-   ['LTE',!airplane,'#33cc60',()=>{airplane=!airplane}],
-   ['Wi-Fi',wifi,'#147df4',()=>{wifi=!wifi;if(wifi)airplane=false}],
+ ;[['✈',airplane,'#ff9800',toggleAirplane],
+   [cellular,!airplane&&mobileData,'#33cc60',toggleData],
+   ['Wi-Fi',wifi,'#147df4',()=>wifi=!wifi],
    ['ᛒ',bluetooth,'#147df4',()=>bluetooth=!bluetooth]].forEach(([title,on,color,fn],j)=>{
    const x=54+j%2*62,y=top+38+Math.floor(j/2)*61
    dot(x,y,25,on?color:'#414350')
-   txt(title,x,y, title.length>1?12:21)
+   txt(title,x,y, title.length>1?12:21,on?'white':'#c7c7ce')
    target(x-27,y-27,54,54,fn)
  })
  txt(playing?music[track]:'Music',235,top+44,15,'white',600,'center',123)
@@ -1853,7 +1863,7 @@ function controlCenter(){
  target(0,0,320,304,()=>controls=false)
  box(142,293,36,4,'#87909e',2)
  const switches=[
-  ['✈',airplane,()=>{airplane=!airplane;wifi=!airplane}],
+  ['✈',airplane,toggleAirplane],
   ['Wi-Fi',wifi,()=>wifi=!wifi],['ᛒ',bluetooth,()=>bluetooth=!bluetooth],
   ['☾',dnd(),toggleQuiet],['↻',portrait,()=>portrait=!portrait]
  ]

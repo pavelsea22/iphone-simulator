@@ -79,6 +79,9 @@ function boot(model){
  assert(shader.vertexShader.includes('eyeRay=-mvPosition.xyz'))
  assert(shader.fragmentShader.includes('float glare'))
  draw()
+ const radio=/^iPhone (1[2-8]|Duo|SE \(3rd)/.test(model)?'5G':
+  /^iPhone (5|6|7|8|X|11|SE \(2nd)/.test(model)?'LTE':null
+ assert.deepEqual(texts.filter(t=>t==='5G'||t==='LTE'),radio?[radio]:[],model+' cellular indicator')
  check(0,0,5.59,'screen');if(!sim.notch)check(0,/iPhone [678S]/.test(model)?-60.1:tall?-53.2:-45.7,5.56,'home')
 }
 function has(label){assert(texts.includes(label),label+' missing in '+texts.join(' '))}
@@ -437,6 +440,14 @@ for(const [model,version] of sim.models.slice(12)){
  sim.hardware('home');draw()
  sim.hardware('power');draw();sim.hardware('power');draw()
  has(notch?'Swipe up to open':'Press home to open');goHome()
+}
+for(const [model,radio] of [['iPhone 11','LTE'],['iPhone SE (3rd gen)','5G'],['iPhone 17','5G']]){
+ boot(model)
+ tap(270,sim.widgets?(sim.notch?470:426):390);has('Settings')
+ tap(92,146);assert(!texts.includes(radio)) // Wi-Fi replaces cellular
+ tap(92,146);has(radio)
+ tap(92,104);has('✈');assert(!texts.includes(radio))
+ tap(92,104);has(radio)
 }
 // Compare the SIM cover, its perimeter and pinhole with bare rail at
 // matching depths. A tangent plate projects past the rounded profile.

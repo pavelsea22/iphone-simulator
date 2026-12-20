@@ -1,7 +1,7 @@
 // The simulator uses 320-wide input coordinates. Render at the native
 // 750 × 1334 resolution and keep the same hit coordinates as older apps.
 import {c,box,grad,txt,dot,line,path,surface} from './display'
-import {iosMajor,widgets,utilities,recent,seven,eleven} from './models'
+import {cellular,iosMajor,widgets,utilities,recent,seven,eleven} from './models'
 
 const white='#fff',black='#111',blue='#007aff'
 const green=['#76fa72','#0bce34'],sky=['#19cafa','#126ef5']
@@ -221,7 +221,7 @@ export function wallpaper(){
  }
  c.drawImage(skyCanvas,0,0,320,568)
 }
-export function status8(time,light,wifi,quiet,playing,airplane){
+export function status8(time,light,wifi,quiet,playing,airplane,mobileData){
  const ink=light?white:black
  if(!light)box(0,0,320,20,'#f8f8f8')
  if(airplane)txt('✈',13,10,14,ink)
@@ -232,7 +232,7 @@ export function status8(time,light,wifi,quiet,playing,airplane){
  }
  if(wifi){
   for(let r of [2,4,6]){c.strokeStyle=ink;c.lineWidth=1.4;c.beginPath();c.arc(67,13,r,3.94,5.49);c.stroke()}
- }else if(!airplane)txt('LTE',69,10,10,ink,400)
+ }else if(!airplane&&mobileData)txt(cellular,70,10,10,ink,500)
  txt(time,160,10,10.6,ink,500)
  if(playing)txt('▶',259,10,9,ink)
  if(quiet)path('M281 4A6 6 0 1 0 286 13A7 7 0 0 1 281 4',ink)

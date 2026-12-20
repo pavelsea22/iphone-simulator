@@ -63,6 +63,8 @@ export const island=gen===14&&pro||gen>=15&&!single, actionButton=!duo&&(gen===1
 export const iosMajor=parseInt(version.slice(4))||0, widgets=iosMajor>=14
 export const recent=!fiveC&&index>=7, seven=index===7, notch=!fiveC&&index>=9&&!se, eleven=!fiveC&&index>=10
 export const flat=!fiveC&&index>=6, year=fiveC?2013:device?.[1]??[2007,2008,2009,2010,2011,2012,2014,2016,2017,2017,2019][index]
+// The 2020 SE predates the 5G iPhone 12 family.
+export const cellular=gen>=12||se&&year>=2022?'5G':year>=2012?'LTE':year===2007?'E':'3G'
 export const four=index>=3, ios5=index>=4, five=index===5||fiveC, curved=index===1||index===2, modern=index>=2
 export const screenHeight=notch?648:five||flat?568:480, slots=flat?24:five?20:16, ios6=five||flat
 export const topInset=notch?18:0, fullHeight=notch?693:screenHeight
