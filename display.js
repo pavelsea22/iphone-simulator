@@ -1,7 +1,7 @@
 import {classic} from './os3icons'
 import {flatIcon} from './ios8'
 import artwork from './icons.json'
-import {duo,widgets,panel,year,recent,seven,notch,eleven,topInset,fullHeight,flat as hardwareFlat,fiveC,five,screenHeight,four,ios5,modern,utilities} from './models'
+import {iosMajor,duo,widgets,panel,year,recent,seven,notch,eleven,topInset,fullHeight,flat as hardwareFlat,fiveC,five,screenHeight,four,ios5,modern,utilities} from './models'
 export function surface(w,h,s=1){
  const a=document.createElement('canvas');a.width=w*s;a.height=h*s
  const c=a.getContext('2d');c.scale(s,s);c.textBaseline='middle'
@@ -64,6 +64,7 @@ export const iconsReady=Promise.all(apps.map((name,id)=>{
   // Keep the circled tools on iOS 8/10, and the later News mark on iOS 13.
   if(!recent&&id!==11||seven&&id===18)return
   if(widgets&&id===15)return
+  if(iosMajor>=26&&[0,1,2,3,8,10,12,13,14,18,33].includes(id))return
   if(eleven&&[5,26].includes(id))return
   key='flat/'+(eleven&&id===29?'News13':name)
  }else{

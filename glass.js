@@ -1,8 +1,8 @@
 import {pixelScale,radius,c,box,grad,surface,txt} from './display'
-import {duo,version,topInset,fullHeight} from './models'
+import {iosMajor,topInset,fullHeight} from './models'
 
-export const liquid=parseFloat(version.slice(4))>=26
-let lightX=0,lightY=0,backdrop,soft
+export const liquid=iosMajor>=26
+let lightX=0,lightY=0,backdrop
 export function lightChanged(q){
  if(!liquid||!q)return false
  const x=Math.round((q.x*q.z-q.w*q.y)*48)/24
@@ -32,17 +32,12 @@ function blurPane(){
 }
 
 export function captureGlass(blur=false){
- if(!liquid)return
+ if(!liquid&&(!blur||iosMajor<16))return
  backdrop??=surface(160,Math.ceil(fullHeight/2))
  backdropOffset=0
- if(duo&&blur)return blurPane()
+ if(blur)return blurPane()
  const h=backdrop.canvas.height
  backdrop.drawImage(c.canvas,0,0,160,h)
- if(blur){
-  soft??=surface(32,Math.ceil(fullHeight/10))
-  soft.drawImage(backdrop.canvas,0,0,32,soft.canvas.height)
-  backdrop.drawImage(soft.canvas,0,0,160,h)
- }
 }
 export function shadeGlass(offset=0){
  captureGlass(true)

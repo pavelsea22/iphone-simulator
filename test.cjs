@@ -382,13 +382,32 @@ for(const [model,version] of sim.models.slice(12)){
  glassCopies=0
  boot(model)
  const {notch,widgets,gen}=sim
- const hasGlass=parseFloat(version.slice(4))>=26
+ const major=parseInt(version.slice(4)),hasGlass=major>=26
  assert.equal(glassCopies>0,hasGlass,model+' glass backdrop')
+ if(major>=16){
+  checkTile(3,hasGlass?null:'flat/Camera')
+  shade();has('Notification Center');assert(!texts.includes('Today'))
+  tap(272,610);has('PHOTO');sim.hardware('home');draw()
+  sim.swipe({x:270,y:6},{x:270,y:190},true);draw()
+  has('Not Playing');has('Focus')
+  tap(83,324);has('Do Not Disturb');tap(83,324);has('Focus')
+  sim.hardware('home');draw()
+  tap(198,222);has(hasGlass?'Library':'Photos')
+  if(hasGlass){
+   tap(221,619);has('Collections');has('Recently Saved')
+   tap(90,619);has('Library')
+  }
+  sim.hardware('home');draw()
+ }
  if(hasGlass){
+  tap(46,610);has('Keypad');tap(92,620);has('Contacts')
+  sim.hardware('home');draw()
+  tap(196,610);has('Messages');tap(109,104);has('iMessage')
+  sim.hardware('home');draw()
   const before=glassCopies
   sim.draw(null,new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),.4))
   assert(glassCopies>before,model+' redraw on tilt')
-  sim.swipe({x:270,y:6},{x:270,y:190},true);draw();has('Wi-Fi')
+  sim.swipe({x:270,y:6},{x:270,y:190},true);draw();has('Focus');has('Not Playing')
   sim.hardware('home');draw();has('Settings')
  }
  const goHome=()=>{
@@ -436,7 +455,7 @@ for(const open of [false,true]){
  }
  square('Search');square('Settings');square('Weather')
  square(texts.find(t=>/^\d+:\d\d$/.test(t)))
- tap(160,552);has('Search apps');square('Search apps');square('Q')
+ tap(160,552);has('Siri Suggestions');square('Search');square('Q')
  typeText('camera');draw();has('Camera');square('Camera')
  tap(296,150);has('PHOTO')
  sim.hardware('home');draw()
@@ -447,10 +466,10 @@ for(const open of [false,true]){
  assert.deepEqual(blurSamples,samples)
  assert(shadePositions.at(-1)>0,'Backdrop must compensate for sheet translation')
  sim.swipe(pull,{x:110,y:305},true)
- blurSamples=[];draw();has('Notifications');assert.deepEqual(blurSamples,samples)
+ blurSamples=[];draw();has('Notification Center');assert.deepEqual(blurSamples,samples)
  sim.hardware('home');draw()
  sim.swipe({x:270,y:6},{x:270,y:190},true)
- blurSamples=[];draw();has('Wi-Fi');assert.deepEqual(blurSamples,samples)
+ blurSamples=[];draw();has('Focus');assert.deepEqual(blurSamples,samples)
  sim.hardware('home');draw()
 }
 // The last simulated pre-sketch OS and the first supported phone.

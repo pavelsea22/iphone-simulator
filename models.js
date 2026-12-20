@@ -60,7 +60,7 @@ export const duo=model==='iPhone Duo'
 export const panel=device?.slice(8),gen=duo?18:parseInt(model.slice(7))||0
 export const se=model.includes(' SE'),pro=model.includes(' Pro'),mini=model.endsWith(' mini'),single=/^iPhone 1[67]e$/.test(model)
 export const island=gen===14&&pro||gen>=15&&!single, actionButton=!duo&&(gen===15&&pro||gen>=16), capture=gen>=16&&!single
-export const widgets=parseFloat(version.slice(4))>=14
+export const iosMajor=parseInt(version.slice(4))||0, widgets=iosMajor>=14
 export const recent=!fiveC&&index>=7, seven=index===7, notch=!fiveC&&index>=9&&!se, eleven=!fiveC&&index>=10
 export const flat=!fiveC&&index>=6, year=fiveC?2013:device?.[1]??[2007,2008,2009,2010,2011,2012,2014,2016,2017,2017,2019][index]
 export const four=index>=3, ios5=index>=4, five=index===5||fiveC, curved=index===1||index===2, modern=index>=2

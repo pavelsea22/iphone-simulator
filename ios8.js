@@ -1,7 +1,7 @@
 // The simulator uses 320-wide input coordinates. Render at the native
 // 750 × 1334 resolution and keep the same hit coordinates as older apps.
 import {c,box,grad,txt,dot,line,path,surface} from './display'
-import {widgets,utilities,recent,seven,eleven} from './models'
+import {iosMajor,widgets,utilities,recent,seven,eleven} from './models'
 
 const white='#fff',black='#111',blue='#007aff'
 const green=['#76fa72','#0bce34'],sky=['#19cafa','#126ef5']
@@ -19,6 +19,14 @@ if(recent){
  if(!seven)backgrounds[28]='#161719'
  backgrounds.push(white,white,eleven?'#d6e8f2':white,'#ff9500','#17163a')
 }
+const glassIcons=iosMajor>=26
+if(glassIcons){
+ backgrounds[0]=backgrounds[12]=backgrounds[33]=['#57f35a','#00c42c']
+ backgrounds[3]=['#929398','#e1e1e2','#85858a']
+ backgrounds[8]=white
+ backgrounds[13]=['#04a9ff','#1357f9']
+ backgrounds[18]=['#00caff','#0062ff']
+}
 function ring(x,y,r,color,width=1){
  c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.strokeStyle=color;c.lineWidth=width;c.stroke()
 }
@@ -34,6 +42,7 @@ function note(ink=white){
 function clock(date){
  dot(28.5,28.5,25,white)
  for(let n=1;n<=12;n++)txt(n,28.5+19*Math.sin(n*Math.PI/6),29-19*Math.cos(n*Math.PI/6),6.8,black,500)
+ if(glassIcons)ticks(60,26,j=>j%5?1.4:3,1,black)
  const minutes=date.getMinutes()+date.getSeconds()/60
  for(const [angle,length,w,color] of [[(date.getHours()+minutes/60)/12,12,2,black],[minutes/60,21,1.4,black],[date.getSeconds()/60,23,.8,'#ff7a00']]){
   c.save();c.translate(28.5,28.5);c.rotate(angle*2*Math.PI);box(-w/2,-length,w,length+2,color,1);c.restore()
@@ -44,10 +53,17 @@ export function flatIcon(id,x,y,date){
  c.save();c.translate(x,y)
  const bg=backgrounds[id]
  box(0,0,57,57,Array.isArray(bg)?grad(0,57,...bg):bg,13);c.clip()
+ if(glassIcons&&[0,12,13,15,18,33].includes(id)){
+  c.shadowColor='#04144e50';c.shadowBlur=4;c.shadowOffsetY=2
+ }
  switch(id){
  case 0:
   path('M6 26C6 2 51 2 51 26C51 38 38 46 24 44Q19 48 12 48Q17 45 17 42Q6 37 6 26',white);break
  case 1:
+  if(glassIcons){
+   txt(date.toLocaleDateString('en-US',{weekday:'short'}),28.5,11,11,'#fa2f25',600)
+   txt(date.getDate(),28.5,35,34,black,400);break
+  }
   txt(date.toLocaleDateString('en-US',{weekday:'long'}),28.5,11,9,'#ff3030',400,'center',51)
   txt(date.getDate(),28.5,35,37,black,200);break
  case 2:
@@ -56,6 +72,13 @@ export function flatIcon(id,x,y,date){
    box(-7.5,-25,15,23,color+'c9',8);c.rotate(Math.PI/4)
   }break
  case 3:
+  if(glassIcons){
+   for(const [r,a,b] of [[24,'#303035','#0c0b10'],[21,'#050509','#595764'],[18,'#25242b','#020107'],[14,'#020313','#353867'],[10,'#182144','#090818']])
+    dot(28.5,28.5,r,grad(28-r,2*r,a,b))
+   dot(23,22,5,'#9bbcff88');dot(23,22,3,'#edfaff')
+   dot(35,33,2.8,'#bbbaff');dot(30,17,1.2,'#fff')
+   ring(28.5,28.5,24,'#ffffff66',.8);break
+  }
   box(6,17,45,30,'#25252a',4);box(17,12,23,9,'#25252a',3)
   dot(28,31,11,'#ccc');dot(28,31,9,'#25252a');dot(45,22,2,'#ffd12c');break
  case 5:
@@ -74,7 +97,7 @@ export function flatIcon(id,x,y,date){
  case 9:
   for(let j=0;j<4;j++)for(let k=0;k<3;k++)dot(13+k*15,10+j*12,5,k===2?'#ffa100':j?'#999':'#ddd');break
  case 10:
-  box(0,0,57,15,'#ffd632');for(let y=19;y<57;y+=10)box(0,y,57,.6,'#bbb');break
+  box(0,0,57,15,glassIcons?grad(0,15,'#ffe655','#ffbe02'):'#ffd632');for(let y=19;y<57;y+=10)box(0,y,57,.6,'#bbb');break
  case 11:
   dot(28.5,28.5,26,'#e7e7ec');ticks(44,25,4,1.8,'#55565c');ring(28.5,28.5,21,'#55565c',1.4)
   ticks(24,19,5,2,'#48484d');ring(28.5,28.5,13,'#48484d',2);ticks(12,12,6,2,'#48484d')
@@ -82,6 +105,11 @@ export function flatIcon(id,x,y,date){
  case 12:
   path('M9 13Q15 5 19 10L24 19Q25 22 20 25Q24 33 32 37Q35 32 38 33L47 38Q52 42 44 48C34 53 4 23 9 13',white);break
  case 13:
+  if(glassIcons){
+   box(6,14,45,30,grad(14,30,'#fff','#83c4ff'),5)
+   path('M7 42L24 26H33L50 42Q49 44 46 44H11Q8 44 7 42',grad(26,18,'#9ac9ff','#f0faff'))
+   path('M7 16Q8 14 11 14H46Q49 14 50 16L31 32Q28 34 26 32Z',grad(14,19,'#fff','#deefff'));break
+  }
   box(7,14,43,30,white,3);line('M6 44L23 28M34 28L51 44M6 15L28 32L51 15','#3faafa',1.4);break
  case 14:
  case 19:
