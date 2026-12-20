@@ -205,8 +205,7 @@ function open(i,p=0){
  if(app===siriId)stopVoice()
  if(app===27&&deadline){deadline=0;score=data.lastScore||0}
  if(i===26)reminderPage=0
- if(i===3)lensZoom=1
- if(i===22&&iosMajor>=16)p=Number(torchOn)
+ if(i===3){lensZoom=1;torchOn=false}
  if(i===siriId){question='';siriAnswer='What can I help you with?';tone(740,.16);tone(988,.2,.12)}
 
  stopEditing()
@@ -311,7 +310,7 @@ export function swipe(start,end,done){
  if(recent&&locked&&!shutdown)return
  if((flat&&locked&&!shutdown)||(locked||shutdown)&&start.y>(shutdown?10:386+extra)&&start.x<95){
  slider=Math.max(0,Math.min(212,(end.x??start.prevX??start.x)-start.x));if(end.x)start.prevX=end.x
- if(done){if(slider>165){if(shutdown){powerOff=sleep=true;shutdown=playing=false}else{locked=false;if(!flat)sound('vUnlock',()=>tone(820,.12))}}slider=0}
+ if(done){if(slider>165){if(shutdown){powerOff=sleep=true;shutdown=playing=torchOn=false}else{locked=false;if(!flat)sound('vUnlock',()=>tone(820,.12))}}slider=0}
  }else if(!locked&&!shutdown){
  const dx=(end.x??start.prevX??start.x)-start.x
  if(app<0){
@@ -1398,7 +1397,7 @@ function store(){
  let y=111+79*j
  icon(id,10,y+10,now)
  txt(apps[id],78,y+26,18,'#14233b',700,'left')
- txt(['Screen flashlight','Roll a die','Temperature','One octave'][j],78,y+50,13,'#657489',400,'left')
+ txt([four?'LED flashlight':'Screen flashlight','Roll a die','Temperature','One octave'][j],78,y+50,13,'#657489',400,'left')
  box(0,y+78,320,1,'#ccd3db')
  if(download?.id===id){
  txt('Loading…',265,y+30,13,'#334967')
@@ -1581,6 +1580,9 @@ async function askSiri(spoken=false){
  else if(contact>=0&&/^(text|message) /i.test(q)){
   const draft=q.slice(q.toLowerCase().indexOf(names[contact].toLowerCase())+names[contact].length).replace(/^[:, ]+/,'')
   open(0);conversation(contact);edit(draft);return
+ }else if(iosMajor>=12&&/\b(flashlight|torch)\b/i.test(q)&&/\b(on|off)\b/i.test(q)){
+  torchOn=/\bon\b/i.test(q)
+  siriAnswer='The flashlight is '+(torchOn?'on.':'off.')
  }else if(/weather|temperature|forecast/i.test(q)){
   const match=cities.findIndex(name=>q.toLowerCase().includes(name.toLowerCase()))
   const i=match<0?city:match,w=conditionsFor(i)
@@ -1726,7 +1728,7 @@ function modernControls(){
   })
   for(let j=0;j<=16;j++)target(x,y+wide*(16-j)/17,side,wide/17,()=>{if(i)vol=j;else brightness=Math.max(.25,j/16)})
  })
- button(0,4,'torch',()=>{torchOn=!torchOn;if(app===22)page=Number(torchOn)},torchOn)
+ button(0,4,'torch',toggleTorch,torchOn)
  button(1,4,'timer',()=>open(8,1))
  button(2,4,'calculator',()=>open(9))
  button(3,4,'camera',()=>open(3))
@@ -1813,6 +1815,11 @@ function panelCenter(){
  })
  ;[22,8,9,3].forEach((id,j)=>{
   const x=16+j*75
+  if(id===22){
+   box(x,top+297,63,63,torchOn?'white':'#05071099',16)
+   symbol('torch',x+31,top+328,torchOn?'#087aff':'white',28)
+   target(x,top+297,63,63,toggleTorch);return
+  }
   proportional(x+31,()=>panel(x,297,63,63));c.save();c.translate(x+13,top+310);c.scale(.65,.65);icon(id,0,0,now);c.restore()
   target(x,top+297,63,63,()=>open(id))
  })
@@ -1849,6 +1856,11 @@ function controlCenter(){
  slider(460,vol/16,v=>vol=v*16,'−','+')
  ;[22,8,9,3].forEach((id,j)=>{
   const x=25+j*74
+  if(id===22){
+   box(x,500,44,44,torchOn?'white':'#87909e',9)
+   symbol('torch',x+22,522,torchOn?'#087aff':'white',25)
+   target(x-6,490,56,64,toggleTorch);return
+  }
   c.save();c.translate(x,500);c.scale(.78,.78);icon(id,0,0,now);c.restore()
   target(x-6,490,56,64,()=>open(id))
  })
@@ -2027,9 +2039,15 @@ function extraApp(){
  txt('Demo heading',160,430,14);break
  case 20:voiceMemos();break
  case 21:folderView();break
- case 22:
- box(0,20,320,bodyHeight,page?'white':'#17191e')
- btn(85,372,150,56,page?'Turn Off':'Turn On',()=>{page=1-page;torchOn=!!page},page?red:green);break
+ case 22:{
+ const on=four?torchOn:page
+ box(0,20,320,bodyHeight,on?'white':'#17191e')
+ if(four){
+  symbol('torch',160,184,on?'#17191e':'white',80)
+  txt(on?'Flashlight On':'Flashlight Off',160,265,22,on?'#17191e':'white')
+ }
+ btn(85,372,150,56,on?'Turn Off':'Turn On',toggleTorch,on?red:green);break
+ }
  case 23:
  bar('Dice');box(0,65,320,415+extra,grad(65,415+extra,'#276953','#0a322b'))
  box(70,130,180,180,'white',24)
@@ -2045,6 +2063,11 @@ function extraApp(){
  }
 }
 let torchOn=false
+function toggleTorch(){
+ if(four)torchOn=!torchOn
+ else page=1-page // Phones before iPhone 4 used the display as a light.
+ refresh=true
+}
 function lockFace(){
  const digits=time().split(' ')[0]
  if(liquid){
@@ -2062,7 +2085,7 @@ function lockFace(){
   symbol(name,x,y,on?'#111':'white',20)
   target(x-25,y-25,50,50,()=>{
    if(i){locked=false;open(3)}
-   else{torchOn=!torchOn;if(app===22)page=Number(torchOn)}
+   else toggleTorch()
   })
  }
  if(locked)txt('Swipe up to open',160,screenHeight-9,11)
@@ -2239,17 +2262,20 @@ export function draw(drag,rotation){
  if(ringing)ringDialog()
  if(notch){
   if(island){
-   const active=playing&&app!==15&&!locked&&!controls&&!center&&!ringing&&!shutdown
+   const lit=torchOn&&!controls&&!center&&!shutdown&&!ringing
+   const active=!lit&&playing&&app!==15&&!locked&&!controls&&!center&&!ringing&&!shutdown
    proportional(160,()=>{
     c.save()
-    if(gen>=18&&!active){c.translate(160,0);c.scale(.74,1);c.translate(-160,0)}
+    if(gen>=18&&!active&&!lit){c.translate(160,0);c.scale(.74,1);c.translate(-160,0)}
     box(active?91:108,-9,active?138:104,29,'black',15)
     dot(197,5,7,'#0a0a11');dot(197,5,4,'#101125');c.restore()
+    if(lit)symbol('torch',119,5,'#ffdc78',16)
     if(active){
      txt('♫',107,5,15,'#ff5471')
      for(let i=0;i<5;i++){const h=5+8*Math.abs(Math.sin(beat+i));box(209+i*2.5,5-h/2,1.6,h,'#ff5471',1)}
     }
    })
+   if(lit)target(160-52*pixelScale,-9,104*pixelScale,29,toggleTorch)
    if(active)target(160-69*pixelScale,-9,138*pixelScale,29,()=>open(15,1))
   }else if(gen>=13){
    path('M90 -18Q98 -18 98 -11Q98 10 115 10H205Q222 10 222 -11Q222 -18 230 -18Z','#030305')
@@ -2269,5 +2295,5 @@ export function draw(drag,rotation){
   fold.addColorStop(0,'#0000');fold.addColorStop(.48,'#0002');fold.addColorStop(.62,'#fff1');fold.addColorStop(1,'#fff0')
   inner.fillStyle=fold;inner.fillRect(1310,0,50,1878)
  }
- return {silent}
+ return {silent,torchOn}
 }

@@ -472,6 +472,34 @@ for(const open of [false,true]){
  blurSamples=[];draw();has('Focus');assert.deepEqual(blurSamples,samples)
  sim.hardware('home');draw()
 }
+// Verify the rendered emitter, including the second mesh on Duo.
+function checkLight(on){
+ clock+=1100;sim.tick()
+ const lamps=sim.phone.children.filter(o=>o.name==='Flashlight'&&o.visible)
+ assert.equal(lamps.length,1)
+ assert.equal(lamps[0].material.visible,on)
+}
+for(const model of ['iPhone 5c','iPhone 6','iPhone X','iPhone 13','iPhone 16','iPhone 17 Pro','iPhone Duo']){
+ boot(model);checkLight(false)
+ const modern=sim.gen>=14
+ sim.swipe(sim.notch?{x:270,y:5}:{x:140,y:565}, {x:210,y:240},true);draw()
+ tap(47,modern?393:sim.notch?404:522);checkLight(true)
+ sim.hardware('home');checkLight(true)
+ if(model==='iPhone Duo'){elements.fold.onclick();checkLight(true)}
+ sim.hardware('power');checkLight(true)
+ sim.hardware('power');checkLight(true)
+ if(modern){
+  tap(48,611);checkLight(false)
+  tap(48,611);checkLight(true)
+  tap(272,611);checkLight(false)
+ }else{
+  if(sim.notch)sim.swipe({x:160,y:660},{x:160,y:300},true)
+  else sim.swipe({x:40,y:300},{x:265,y:300},true)
+  draw()
+  sim.swipe(sim.notch?{x:270,y:5}:{x:140,y:565},{x:210,y:240},true);draw()
+  tap(47,sim.notch?404:522);checkLight(false)
+ }
+}
 // The last simulated pre-sketch OS and the first supported phone.
 boot('iPhone 6')
 tap(48,203);has('Notes');tap(275,42);assert(!texts.includes('Draw'))

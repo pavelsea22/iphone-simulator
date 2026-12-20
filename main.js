@@ -246,6 +246,27 @@ if(!four){rear.strokeStyle=rear.fillStyle;rear.beginPath();rear.roundRect(216,74
 }}
 rear.translate(250,gen>=17&&pro?644:eleven?520:flat?177:233);rear.scale(1.12,1.12);rear.fill(new Path2D('M0 -32C-36 -51 -65 -14 -43 29C-21 72 -20 43 4 48C24 54 30 58 48 17C25 7 24 -19 42 -30C24 -47 9 -34 0 -32M0 -39Q-1 -64 25 -69Q26 -45 0 -39'))
 cap(49,103,6,back-(flat||five ? .05 : .015),material(rear),true)
+// The emitter faces out of the back. Both Duo leaves share this material,
+// so switching displays preserves the LED state without a second light.
+const glow=new T.ShaderMaterial({
+ transparent:true,depthWrite:false,visible:false,
+ vertexShader:`varying vec2 p;
+ void main(){p=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+ fragmentShader:`varying vec2 p;
+ void main(){
+  float d=length(p);
+  float core=1.-smoothstep(1.8,2.6,d);
+  float halo=exp(-.25*max(d-2.,0.))*(1.-smoothstep(11.,18.,d));
+  gl_FragColor=vec4(mix(vec3(1.,.92,.67),vec3(1.),halo),max(core,.92*halo));
+ }`
+})
+function emitter(x,y,z){
+ const halo=circle(x,y,z,18,glow)
+ halo.name='Flashlight'
+ // Keep the halo out of the pointer raycaster, including the unfolded clone.
+ halo.layers.set(1)
+ camera.layers.enable(1)
+}
 const faceH=five?1222:1110, lensY=five?54:47
 if(recent){
  // Lens stack sits above the glass. X has a vertical pill, 11 a raised square.
@@ -260,6 +281,7 @@ if(recent){
  function flash(fx,fy,z){
   circle(fx,fy,z,2.2,silver);circle(fx,fy,z-.05,1.9,solid(0xffefcc))
   circle(fx-.44,fy+.44,z-.09,.8,solid(0xfff9ea))
+  emitter(fx,fy,z-.14)
  }
  if(duo||pro&&gen>=17){
   const w=width-9,h=duo?23:39,cy=end-5-h/2,z=back-2.1
@@ -351,6 +373,7 @@ if(notch){
  for(const [r,z,m] of [[3.5,.85,dark],[2.3,.87,solid(0x202333)],[1.6,.9,dark],[.83,.92,solid(0x303857)]])circle(23.2,59.5,back-z,r,m)
  circle(17.7,59.5,back-.06,.65,dark)
  circle(13.5,59.5,back-.06,2.2,silver);circle(13.5,59.5,back-.09,1.96,solid(0xffedce))
+ emitter(13.5,59.5,back-.14)
  }
 }else{
 const face=surface(570,faceH,2),faceMat=material(face)
@@ -375,6 +398,7 @@ faceMat.map.needsUpdate=true
 if(four){
  if(five)circle(17.2,lensY,back-.1,.6,dark)
  circle(14,lensY,back-.1,2.3,silver);circle(14,lensY,back-.15,1.8,solid(0xfff5db))
+ emitter(14,lensY,back-.2)
 }
 cap(57,faceH/10,8.5,5.56,faceMat)
 }
@@ -647,7 +671,7 @@ function tick(){
   drag.held=hold(drag.x,drag.y)
  }
  let state=draw(drag,phone.quaternion)
- if(state){(unfolded?openedScreen:screen).material.map.needsUpdate=true;if(muteMark)muteMark.visible=state.silent;if(mute)mute.position.z=(recent?mid-1.1:flat?1:0)+(state.silent?.35:1.6);dirty=true}
+ if(state){glow.visible=state.torchOn;(unfolded?openedScreen:screen).material.map.needsUpdate=true;if(muteMark)muteMark.visible=state.silent;if(mute)mute.position.z=(recent?mid-1.1:flat?1:0)+(state.silent?.35:1.6);dirty=true}
  if(dirty){
  $('front').classList.toggle('active',Math.abs(phone.quaternion.w)>.999)
  $('back').classList.toggle('active',Math.abs(phone.quaternion.y)>.999)
