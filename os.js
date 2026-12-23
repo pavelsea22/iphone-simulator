@@ -10,7 +10,7 @@ import {weather,cities} from './weather'
 import {deviceWallpaper} from './modern'
 import {cellular,iosMajor,duo,panel,gen,pro,single,capture,island,widgets,model,version,capacity,serial,year,four,ios5,five,recent,seven,notch,eleven,topInset,fullHeight,flat as hardwareFlat,fiveC,ios6,screenHeight,slots} from './models'
 import {proportional,pixelScale,setPaneSize,radius,c,box,txt,line,path,dot,grad,icon,iconsReady,apps,surface,fontFamily} from './display'
-import {reply,names} from './replies'
+import {reply,names as originalNames} from './replies'
 const flat=hardwareFlat||fiveC
 // Original 320x480 SpringBoard coordinates, shared by drawing and drag targets.
 const early=year<=2009,retinaClassic=year===2010||year===2011
@@ -27,7 +27,14 @@ let installed=year===2007?[]:(data.installed||[]).filter(id=>catalog.includes(id
 const board=loadHome(data.board,installed)
 const {grid,tray,removed,folders}=board
 const availableApps=()=>[...grid,...tray].flatMap(id=>folders[id]?.items??[id])
-let threads=data.threads||names.map((n,i)=>[{body:['Hey! How’s the new iPhone?','Want to take photos this weekend?','Pizza tonight?'][i]}]),unread=data.unread||[0,0,0],notes=data.notes||[],pending=data.pending||[]
+const defaults=[...originalNames,'Sofia','Leo','Nina'].map((name,i)=>({name,phone:'(206) 555-010'+i}))
+const contacts=[...defaults,...(data.customContacts||[])]
+const names=contacts.map(person=>person.name)
+const greetings=['Hey! How’s the new iPhone?','Want to take photos this weekend?','Pizza tonight?',
+ 'Want to play a song together?','I saw an orca from the ferry!','Want to bake cookies?']
+const threads=names.map((_,i)=>data.threads?.[i]??(greetings[i]?[{body:greetings[i]}]:[]))
+const unread=names.map((_,i)=>data.unread?.[i]??0)
+let notes=data.notes||[],pending=data.pending||[]
 let reminders=data.reminders||[],dismissed=data.dismissed||[],best=data.best||0,rounds=data.rounds||0
 const quiet={manual:false,scheduled:false,from:1320,to:420,...data.quiet}
 function inSchedule(t){
@@ -52,7 +59,7 @@ function toggleQuiet(){
  }
  save()
 }
-function save(){try{localStorage[storageKey]=JSON.stringify({city,alarm,ringtone,quiet,threads,unread,notes,pending,installed,board,reminders,dismissed,best,rounds,lastScore:deadline?data.lastScore:score})}catch{}}
+function save(){try{localStorage[storageKey]=JSON.stringify({customContacts:contacts.slice(defaults.length),city,alarm,ringtone,quiet,threads,unread,notes,pending,installed,board,reminders,dismissed,best,rounds,lastScore:deadline?data.lastScore:score})}catch{}}
 let app=-1,page=0,chat=-1,locked=false,sleep=false,shutdown=false,powerOff=false,silent=false,vol=10,muted=false,ac,refresh=true,targets=[],input='',focus=false,offset=0,limit=0,slider=0,banner='',expiry=0,alert=-1,animation=-Infinity,origin=[160,screenHeight/2],now=new Date(),last=0
 iconsReady.then(()=>{refresh=true})
 let month=new Date(),selected=month.getDate(),photo=-1,photos=[0,1,2,3,4,5],playing=false,track=0,beat=0,stopwatch=0,started=0,call=0,brightness=1,wifi=cellular==='E'||cellular==='3G',city=cities[data.city]?data.city:0,stock=0,calc='0',operand=0,op='',replace=false
@@ -117,7 +124,7 @@ function openAlert(){
 }
 function receive(p){
  const deliverAlert=!powerOff&&!(locked&&dnd())
- let i=p.i,t=threads[i],body=reply(i,p.body,t)
+ let i=p.i,t=threads[i],body=reply(i,p.body,t,names[i])
  t.push({body,time:Date.now()});pending=pending.filter(q=>q!==p)
  if(app!==0||chat!==i||sleep||locked||center){unread[i]++;if(deliverAlert){if(ios6)sleep=false;notify(names[i]+': '+body,i)}}
  else offset=velocity=0
@@ -142,6 +149,10 @@ function edit(v=''){
  input=v;caps=!input;numeric=false;focus=true;refresh=true
 }
 function changeText(v){
+ if(contactDraft){
+  input=v.replace(/[\r\n]/g,'').slice(0,field===3?100:40)
+  contactDraft[field]=input;refresh=true;return
+ }
  input=app===21?Array.from(v.replace(/[\r\n]/g,' ')).slice(0,24).join(''):v.slice(0,500)
  if(app===10){
   if(typeof notes[page-1]==='string')notes[page-1]=input
@@ -159,6 +170,11 @@ export function mapZoom(point,amount){
  return point.id==='screen'&&mapsActive()&&maps.scale(point.x,point.y,amount)
 }
 function submit(){
+ if(contactDraft){
+  if(field===fields.length-1)finishContact()
+  else selectField(field+1)
+  return
+ }
  if(app===42){blur();return}
  if(app===21){
   folders[page].name=input.trim()||folderName(page)
@@ -215,6 +231,7 @@ function open(i,p=0){
 
  stopEditing()
  if(app===20){memoStart=playStart=0}
+ contactDraft=null;listOffset=listLimit=0
  blur();app=i;page=p;chat=-1;photo=-1;input='';offset=0;call=0;refresh=true
 }
 export function hardware(id,long=false){
@@ -318,6 +335,10 @@ export function swipe(start,end,done){
  if(done){if(slider>165){if(shutdown){powerOff=sleep=true;shutdown=playing=torchOn=false}else{locked=false;if(!flat)sound('vUnlock',()=>tone(820,.12))}}slider=0}
  }else if(!locked&&!shutdown){
  const dx=(end.x??start.prevX??start.x)-start.x
+ if(listLimit&&start.y>=65&&end.y!==undefined){
+  listOffset=Math.max(0,Math.min(listLimit,listOffset+(start.listY??start.y)-end.y))
+  start.listY=end.y;refresh=true;return
+ }
  if(app<0){
   if(year===2009&&done&&!editing&&!springPage&&dx>45){spotlight();return}
   start.prevX=start.x+dx
@@ -870,7 +891,66 @@ function keyboard(){
  key(278,378,39,'⌫',erase,false)
  key(3,431,72,numeric?'ABC':'123',()=>numeric=!numeric,false)
  key(81,431,155,'space',()=>append(' '))
- key(242,431,75,app===0?'Send':app===6||app===42?'Search':app===14?'Go':app===10?'return':app===26||app===21?'Done':'Ask',submit,false)
+ key(242,431,75,contactDraft?(field===fields.length-1?'Done':'Next'):app===0?'Send':app===6||app===42?'Search':app===14?'Go':app===10?'return':app===26||app===21?'Done':'Ask',submit,false)
+}
+// Keep stable contact indices for existing threads, notifications and pending replies.
+let contactDraft=null,field=0,listOffset=0,listLimit=0
+const fields=['First name','Last name','Mobile','Email']
+function selectField(i){
+ field=i;edit(contactDraft[i]);numeric=i===2
+ if(i===3)caps=false
+}
+function finishContact(cancel=false){
+ const values=contactDraft.map(v=>v.trim())
+ const [first,last,phone,email]=values
+ const name=[first,last].filter(Boolean).join(' ')||phone||email
+ if(!cancel&&!name){notify('Enter a name, phone or email');return}
+ blur();contactDraft=null;input=''
+ if(cancel)return
+ const person={name,phone,email}
+ contacts.push(person);names.push(name);threads.push([]);unread.push(0)
+ save()
+ if(app===12)open(16,contacts.length)
+ else page=contacts.length
+ listOffset=Infinity
+}
+function contactForm(){
+ bar('New Contact','Cancel',()=>finishContact(true),'Done',()=>finishContact())
+ box(8,71,304,184,'white',10)
+ fields.forEach((label,i)=>{
+  const y=71+i*46,active=field===i&&focus
+  if(i)box(18,y,286,1,'#d5d9df')
+  txt(label,18,y+23,14,active?'#087aff':'#506582',600,'left',85)
+  txt(contactDraft[i]+(active?'|':''),111,y+23,16,'#111',400,'left',190)
+  target(8,y,304,46,()=>selectField(i))
+ })
+}
+function contactList(){
+ if(contactDraft)return contactForm()
+ const phone=app===12
+ bar('Contacts',phone?'Keypad':null,()=>{page=0;listOffset=0},'+',()=>{
+  contactDraft=['','','',''];selectField(0)
+ })
+ peopleRows(65,57,(name,i,y,h)=>row(y,name,contacts[i].phone||contacts[i].email,()=>{
+  if(phone){input=name;page=0;listOffset=0}
+  else page=i+1
+ },h))
+}
+function peopleRows(top,h,paint){
+ listLimit=Math.max(0,top+names.length*h-screenHeight+(notch?24:0))
+ listOffset=Math.min(listOffset,listLimit)
+ c.save();c.beginPath();c.rect(0,top,320,screenHeight-top);c.clip()
+ names.forEach((name,i)=>{
+  const y=top+i*h-listOffset
+  if(y+h<=top||y>=screenHeight)return
+  const first=targets.length
+  paint(name,i,y,h)
+  // A partly scrolled row must never intercept the navigation buttons.
+  for(const item of targets.slice(first)){
+   if(item.y<top){item.h-=top-item.y;item.y=top}
+  }
+ })
+ c.restore()
 }
 function conversation(i){caps=true;numeric=false;chat=i;unread[i]=0;save();offset=velocity=0;edit()}
 function messages(){
@@ -881,20 +961,20 @@ function messages(){
   if(liquid)glass(234,31,76,35,18,'#ffffffee')
   txt('Compose',272,49,14,liquid?'#111':'#007aff',500)
   target(230,21,90,51,()=>page=1)
-  names.forEach((name,i)=>{
-   const y=104+i*65
+  peopleRows(73,65,(name,i,top)=>{
+   const y=top+31
    dot(37,y,21,grad(y-21,42,'#b3bfd4','#77859d'))
    txt(name[0],37,y,20)
    if(unread[i])dot(8,y,4,'#007aff')
-   txt(name,68,y-10,15,'#111',600,'left')
-   txt(threads[i].at(-1).body,68,y+10,13,'#777782',400,'left',221)
+   txt(name,68,y-10,15,'#111',600,'left',220)
+   txt(threads[i].at(-1)?.body||'Tap to send a text',68,y+10,13,'#777782',400,'left',221)
    txt('›',298,y-9,20,'#babac0');box(68,y+32,252,.5,'#d6d6da')
    target(0,y-31,320,64,()=>conversation(i))
   })
   return
  }
  bar(page?'New Message':'Messages',page?'Cancel':null,()=>page=0,page?null:'Compose',()=>page=1)
- names.forEach((n,i)=>row(65+i*68,(unread[i]?'🔵 ':'')+n,page?'Tap to send a text':threads[i].at(-1).body,()=>conversation(i),68));return
+ peopleRows(65,68,(n,i,y)=>row(y,(unread[i]?'🔵 ':'')+n,page?'Tap to send a text':threads[i].at(-1)?.body||'Tap to send a text',()=>conversation(i),68));return
  }
  box(0,65,320,373,flat?'white':'#dce5ee')
  let bottom=(focus?222:438)+extra,y=bottom-8;c.save();box(0,65,320,bottom-65,flat?'white':'#dce5ee');c.clip()
@@ -1153,7 +1233,7 @@ function dial(){
   glassTabs(['Contacts','Keypad'],1,i=>page=1-i)
   return
  }
- if(page){bar('Contacts','Keypad',()=>page=0);names.forEach((n,i)=>row(65+i*64,n,'(206) 555-010'+i,()=>{input=n;page=0}));return}
+ if(page)return contactList()
  if(flat){
   box(0,20,320,548,'white');txt(input,160,78,30,'#111',300)
   ;[...'123456789*0#'].forEach((n,j)=>{
@@ -1471,14 +1551,41 @@ function orca(t){
  box(0,160,320,140,grad(160,140,'#439eaf','#092f50'))
  for(let j=0;j<44;j++)box(240+Math.sin(j*92+t)*j,160+j*2,13,1,'#ffeac388')
  for(let j=0;j<64;j++)box((j*73+350-t*16)%350-30,163+j*37%134,15,1,'#adf1ff77')
- // Follow a shallow arc above the waterline, hiding the submerged body.
+ // Two breaths, then a deeper dive. The tail follows the head with a delay.
+ const pulse=(at,width)=>Math.exp(-(((t-at)/width)**2))
+ const dive=pulse(8.25,1.05),rise=pulse(6.35,1.08)
+ const x=45*t-83,y=246-31*pulse(3,1.05)-43*rise+27*pulse(9.65,.85)
+ const pitch=.22*(t-3)*pulse(3,1.35)-.28*pulse(5.4,.7)+.58*dive
+ const tail=12*rise-7*pulse(8.65,.82)-5*Math.sin(t*4)
  c.save();box(0,0,320,224,'#0000');c.clip()
- c.translate(t*40-80,227+31*Math.cos(t*Math.PI/3))
- c.rotate(-.33*Math.sin(t*Math.PI/3))
- path('M-86 8Q-42 -13 -12 -19Q-12 -37 -25 -53Q-3 -49 8 -20C66 -22 82 4 61 11Q33 29 -38 10L-69 15Z','#091625')
- path('M-33 9Q8 24 63 7Q56 21 12 21Z M29 -8Q43 -17 50 -8Q38 0 29 -8','#fff')
+ c.translate(x,y);c.rotate(pitch)
+ // Taper the peduncle into a pair of horizontal flukes. As the whale
+ // rolls away, the foreshortened far lobe and central notch come into view.
+ path(`M-40 -12 Q-69 -4 -94 ${tail-5} L-94 ${tail+5} Q-68 5 -38 13Z`,'#0b1822')
+ c.save();c.translate(-93,tail)
+ c.rotate(.14*Math.sin(4*t)+.86*dive)
+ c.scale(1,.26+.74*pulse(8.45,1.25))
+ path('M4 0 C3 -13 -7 -29 -24 -34 Q-17 -22 -20 -11 Q-21 -4 -16 0 Q-21 4 -20 11 Q-17 22 -24 34 C-7 29 3 13 4 0Z',grad(-34,68,'#345261','#08151f','#142b38'))
+ line('M-23 -33Q-5 -25 3 -3M3 3Q-5 25 -23 33','#536c78',1)
  c.restore()
- for(let j=0;j<12;j++)box(t*40-164+j*11,224+3*Math.sin(5*t+j),18,2,'#c6f2fa')
+ // Rounded melon, tall dorsal fin, and pale saddle immediately behind it.
+ path('M-61 -5Q-41 -14 -21 -18C-14 -20 -20 -50 -21 -61Q-18 -66 -11 -51L2 -21C37 -23 67 -19 73 -3C80 15 53 23 20 22Q-9 21 -61 7Z',grad(-22,43,'#203341','#060d15','#102332'))
+ path('M-49 -9Q-34 -16 -21 -17Q-15 -16 -12 -9Q-22 -15 -38 -6Z','#97aab2')
+ path('M-45 8Q-26 10 -17 1Q-13 -1 -11 10Q13 24 39 12Q52 5 73 3C68 19 39 24 12 21Q-6 20 -45 8Z','#f0f6ed')
+ path('M31 -6C37 -16 50 -15 54 -9Q44 -3 31 -6Z','#fffdf1')
+ dot(56,-4,1.7,'#03070c');dot(56.5,-4.5,.55,'#cadfea')
+ line('M53 6Q66 6 73 2','#23303a',1)
+ path('M26 9C12 12 -2 26 1 34C9 45 35 27 38 12Q35 7 26 9Z','#07131d')
+ c.restore()
+ const wake=x-95*dive
+ for(let j=0;j<13;j++)box(wake-75+j*10,224+2*Math.sin(5*t+j),14,1.6,'#c6f2fa')
+ // Droplets fall from the raised flukes.
+ const tipX=x-93*Math.cos(pitch)-tail*Math.sin(pitch)
+ const tipY=y-93*Math.sin(pitch)+tail*Math.cos(pitch)
+ for(let j=0;j<18;j++){
+  const age=(t*1.5+j*.137)%1,fall=tipY+12+90*age*age
+  if(fall<224)dot(tipX-12+22*Math.sin(j*7)-age*11,fall,1-age*.65,'#dcfaffcc')
+ }
 }
 function rocket(t){
  box(0,0,320,300,grad(0,300,'#100f36','#422477','#cf6381'))
@@ -1598,7 +1705,7 @@ function other(){
  break
  case 13:
  bar(page?'Mail':'Inbox',page?'Inbox':null,()=>page=0)
- if(!page)names.forEach((n,j)=>row(65+j*65,n,threads[j][0].body,()=>page=j+1))
+ if(!page)originalNames.forEach((n,j)=>row(65+j*65,n,threads[j][0].body,()=>page=j+1))
  else{box(0,65,320,415+extra,'white');txt('From: '+names[page-1],16,95,18,'#234',600,'left');txt(threads[page-1][0].body,16,160,16,'#333',400,'left',283);btn(70,400,180,43,'Reply by text',()=>{let i=page-1;open(0);conversation(i)})}break
  case 14:safari();break
  }
@@ -1818,7 +1925,11 @@ async function askSiri(spoken=false){
  const q=input.trim()
  if(!q)return
  stopVoice();blur();question=q;input=''
- const contact=names.findIndex(n=>new RegExp('\\b'+n+'\\b','i').test(q))
+ const recipient=q.replace(/^(call|text|message) +/i,'').toLowerCase()
+ const contact=names.reduce((best,name,i)=>{
+  const match=recipient.startsWith(name.toLowerCase())&&(!recipient[name.length]||/[ ,:!?]/.test(recipient[name.length]))
+  return match&&name.length>(names[best]?.length||0)?i:best
+ },-1)
  if(/^remind me\b/i.test(q)){
   const r=parseReminder(q)
   if(!r.title)siriAnswer='What should I remind you about?'
@@ -2150,7 +2261,7 @@ function newApp(){
   })
   txt(page?stats[page-1][0]+' • Today':'Sample activity',160,485,15,'#707070',400)
  }else if(app===33){
-  names.forEach((name,j)=>row(65+j*59,name,'FaceTime Video',()=>{open(12,2);input=name;call=Date.now()}))
+  peopleRows(65,59,(name,j,y)=>row(y,name,'FaceTime Video',()=>{open(12,2);input=name;call=Date.now()}))
  }else if(app===34){
   const tips=[notch?'Swipe down from the top right for Control Center.':'Swipe up from the bottom of the display to open Control Center.',notch?'Hold the side button to ask Siri for a reminder.':'Hold the Home button to ask Siri for a reminder.','Hold an icon to move it or tap its removal badge.']
   icon(34,132,127,now)
@@ -2191,7 +2302,7 @@ function recentApp(){
   path('M0 65H75L89 139L53 290H0','#a1dafa')
   const x=154+page*29,y=164+Math.sin(page*2)*57
   dot(x,y,32,'#1689ff30');dot(x,y,11,'white');dot(x,y,8,'#1689ff')
-  const items=app===39?names:[model,'AirPods']
+  const items=app===39?originalNames:[model,'AirPods']
   items.forEach((name,j)=>row(290+j*58,name,j===page?'Seattle • Simulated location':'Show on map',()=>page=j,58))
  }else if(app===40){
   txt('My Shortcuts',18,105,26,'#171719',700,'left')
@@ -2276,12 +2387,18 @@ function extraApp(){
  case siriId:siri();break
  case 16:
  if(!page){
- bar('Contacts');names.forEach((n,j)=>row(65+j*60,n,'(206) 555-010'+j,()=>page=j+1))
+ contactList()
  }else{
  let j=page-1
  bar(names[j],'Contacts',()=>page=0)
- row(65,'Call mobile','(206) 555-010'+j,()=>{open(12);input=names[j];call=Date.now()})
+ row(65,'Call mobile',contacts[j].phone||'Simulated call',()=>{open(12);input=names[j];call=Date.now()})
  row(124,'Send Message','',()=>{open(0);conversation(j)})
+ if(contacts[j].email){
+  const y=four?242:183
+  box(0,y,320,58,'white')
+  txt('Email',15,y+19,16,'#151515',600,'left')
+  txt(contacts[j].email,15,y+42,14,'#506582',400,'left',286)
+ }
  if(four)row(183,'FaceTime','Simulated video call',()=>{open(12,2);input=names[j];call=Date.now()})
  }break
  case 17:
@@ -2487,6 +2604,7 @@ export function draw(drag,rotation){
  c.save()
  if(a<1){c.drawImage(snapshot.canvas,0,-topInset,320,fullHeight);let s=1-(1-a)**3;c.translate(origin[0]*(1-s),origin[1]*(1-s));c.scale(s,s)}
  box(0,20,320,bodyHeight,flat?'#efeff4':'#c8d1dc')
+ listLimit=0
  if(app>=16)extraApp()
  else [messages,calendar,gallery,cameraApp,other,other,other,other,clock,calculator,noteApp,other,dial,other,other,player][app]()
  if(focus){

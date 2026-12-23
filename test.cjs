@@ -219,6 +219,24 @@ function shade(){sim.swipe({x:150,y:10},{x:150,y:320},true);draw()}
 function pressKey(key){assert(sim.typing({key,preventDefault:noop}),key)}
 function typeText(value){for(const key of value)pressKey(key)}
 function enter(value){typeText(value);pressKey('Enter');draw()}
+// Preserve pre-update messages when extending the address book.
+const oldBook=localStorage.iphone09
+localStorage.iphone09=JSON.stringify({threads:[[{body:'Old text'}],[],[]],unread:[0,0,0]})
+boot('iPhone 3GS');next();tap(45,60)
+for(const name of ['Alex','Maya','Ben','Sofia','Leo','Nina'])has(name)
+tap(280,42);has('New Contact');typeText('Discard');tap(30,42);assert(!texts.includes('Discard'))
+tap(280,42);enter('Sam');enter('River');has('ABC');enter('555-0107');enter('sam@example.com')
+has('Sam River');has('555-0107');has('sam@example.com')
+tap(100,145);has('Sam River');enter('Who are you?');clock+=6000;draw()
+const book=JSON.parse(localStorage.iphone09)
+assert.equal(book.threads[0][0].body,'Old text')
+assert.match(book.threads[6].at(-1).body,/Sam River/)
+boot('iPhone 3GS');next();tap(45,60);has('Sam River');tap(40,430);has('Call mobile')
+tap(50,91);has('Simulated call')
+boot('iPhone 3GS');launch(12);tap(45,425);has('Sam River')
+tap(280,42);typeText('June');tap(280,42);has('June')
+tap(35,42);has('June');sim.swipe({x:80,y:350},{x:80,y:100},true);draw();tap(55,455);has('June')
+localStorage.iphone09=oldBook
 boot('iPhone 4');shade();assert(!texts.includes('AAPL'))
 for(const model of ['iPhone 4S','iPhone 5']){
  boot(model)

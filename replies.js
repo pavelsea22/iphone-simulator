@@ -22,7 +22,8 @@ function appointment(history){
  }
  return {plan,when,time,venue}
 }
-export function reply(i,m,t){
+export function reply(i,m,t,contactName=names[i]){
+ i%=interests.length
  const a=m.toLowerCase().replaceAll('’',"'").trim(),pick=(...items)=>items[t.length%items.length]
  const {plan,when,time,venue}=appointment(t)
  const previous=t.filter(x=>x.mine).map(x=>x.body).join(' ')
@@ -41,7 +42,7 @@ export function reply(i,m,t){
  if(/^(actually |how about |make it |instead )?\d{1,2}(:\d\d)?( ?[ap]m)?( instead)?[?!.]?$/.test(a)&&time)return time+' works. See you at '+place+'!'
  if(name&&/my name is|call me /.test(a))return 'Hey '+name+'! What are you up to?'
  if(/my name/.test(a))return name?'You told me it’s '+name+'.':'You haven’t told me yet. What should I call you?'
- if(/your name|who are you/.test(a))return 'It’s '+names[i]+'! Did you lose your contacts again?'
+ if(/your name|who are you/.test(a))return 'It’s '+contactName+'! Did you lose your contacts again?'
  if(/how old are you/.test(a))return ['I just turned 27. Remember that birthday gig?','29, for another two months!','I’m 31. How old did you think I was?'][i]
  if(/favorite|favourite/.test(a)){
  if(/song|band|music/.test(a))return ['The Beatles. I keep coming back to Something for that guitar solo.','Kate Bush. Running Up That Hill is still my favorite.','Probably Dire Straits. Have you heard the live version of Sultans of Swing?'][i]
