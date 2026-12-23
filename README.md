@@ -32,6 +32,8 @@ The device shells use [iPhone 7](https://support.apple.com/en-gb/111943), [iPhon
 
 - [iOS Wallpapers](https://github.com/SniperGER/iOS-Wallpapers) for the Earth, water droplets, ripples, night sky, and iOS 10, 11 and 13 backgrounds
 - Apple’s 57×57 icons cropped from GSMArena’s [iPhone 3G](https://www.gsmarena.com/iphone_3g-review-272p3.php) and [3GS](https://www.gsmarena.com/apple_iphone_3gs-review-369p4.php) screenshots (gsmarena_s001.jpg and gsmarena_002.jpg). Shared designs use the unobstructed tile, including Mail without its unread badge. The US 73° Weather icon comes from the [iPhone OS 3 screenshot](https://en.wikipedia.org/wiki/File:IPhone_OS_3_iPhone_3GS.png).
+- [Original iPhone guide](https://coleccionmoviles.rs1.es/manuals/Apple_iPhone_en.pdf), pages 7–8, with the [shipping home screen](https://en.wikipedia.org/wiki/File:IPhone_OS_1_SS.png) for comparison. YouTube uses the matching 3G television icon.
+- [Apple’s iOS 4 guide](https://ringtones.specialtyansweringservice.net/wp-content/uploads/2014/08/manuals/appleiphone-3gs-4-userguide.pdf), pages 14–16, for the classic iPod and other period designs. The [iOS 5 guide](https://cdsassets.apple.com/live/6GJYWVAV/user/ma1622_iphone_ios5_user_guide.pdf) shows the 4S home screen with Music in the dock.
 - [iOS 6 Icons](https://github.com/zagnut531/iOS-6-Icons) for selected classic app icons
 - [iOS System Sounds](https://github.com/rob-paprocki/iOS-System-Sounds) and [iOSSystemSounds](https://github.com/extratone/iOSSystemSounds) for recorded interface effects
 - [iOS Ringtones](https://github.com/swiftycode256/ios-ringtones) and [iOS 7 Ringtones](https://github.com/newu/ios-7-ringtones-mp3) for Alarm, Radar, Marimba, Opening, Sonar, Xylophone and Note

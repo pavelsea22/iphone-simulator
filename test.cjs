@@ -126,12 +126,18 @@ function checkTile(id,name){
  assert.deepEqual(images,name?[name]:[])
 }
 boot('iPhone')
-checkTile(0,null);checkTile(9,null);checkTile(15,null);checkTile(12,'Phone')
+for(const [id,name] of 'Text Calendar Photos Camera YouTube Stocks Maps Weather Clock Calculator Notes Settings Phone Mail Safari iPod'.split(' ').entries())
+ checkTile(id,id===1?null:(id===4?'early/':'os1/')+name)
+function checkRetinaIcons(is4S){
+ const shared=['Messages',null,'ios4/Photos','Camera','ios4/YouTube','ios4/Stocks','ios4/Maps','Weather','Clock','Calculator','Notes','ios4/Settings','Phone','Mail','Safari',is4S?'Music':'ios4/iPod','Contacts','ios4/iTunes','App Store','Compass','Voice Memos']
+ shared.forEach((key,id)=>checkTile(id,key))
+ if(is4S)['Reminders','ios4/Game Center','Videos','Newsstand'].forEach((key,i)=>checkTile(26+i,key))
+}
 assert(!texts.includes('App Store'))
 for(const model of ['iPhone 3G','iPhone 3GS','iPhone 4']){
  boot(model)
  if(model==='iPhone 4'){
-  checkTile(15,null);checkTile(9,'Calculator');checkTile(0,'Messages')
+  checkRetinaIcons(false)
  }else{
   const gs=model==='iPhone 3GS'
   const names=['Text','Calendar','Photos','Camera','YouTube','Stocks','Maps','Weather','Clock','Calculator','Notes','Settings','Phone','Mail','Safari','iPod','Contacts','iTunes','App Store']
@@ -216,7 +222,7 @@ for(const model of ['iPhone 4S','iPhone 5']){
  }
 }
 boot('iPhone 4S')
-checkTile(15,'Music');checkTile(26,'Reminders');checkTile(27,'Game Center')
+checkRetinaIcons(true)
 for(const label of ['Messages','Reminders','Game Center','Newsstand','Videos','Music'])has(label)
 tap(280,310);has('iOS 5.0  •  16 GB');home()
 tap(120,225);tap(275,41);enter('Pick up the groceries');has('Pick up the groceries')

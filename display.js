@@ -57,11 +57,14 @@ const colors=['25b300 b3ff2a','f00 fff','50b9ff fff','aaa 333','c89661 754426','
 // Matching classic artwork from https://github.com/zagnut531/iOS-6-Icons
 // Use the canvas variants below for designs that changed between releases.
 const tiles=[]
-const early=year===2008||year===2009
+const early=year<=2009
 export const iconsReady=Promise.all(apps.map((name,id)=>{
  if(typeof Image==='undefined')return
  let key=name
- if(early){
+ if(year===2007){
+  // The preliminary guide predates YouTube. Its TV icon shipped in June.
+  key=(id===4?'early/':'os1/')+name
+ }else if(early){
   // The chart and handset changed in OS 3. Calendar always renders today's date.
   key=id===7?'early/Weather73':(id===5||id===12?'os'+(year-2006)+'/':'early/')+name
  }else if(flat){
@@ -71,11 +74,9 @@ export const iconsReady=Promise.all(apps.map((name,id)=>{
   if(iosMajor>=26&&[0,1,2,3,8,10,12,13,14,18,33].includes(id))return
   if(eleven&&[5,26].includes(id))return
   key='flat/'+(eleven&&id===29?'News13':name)
- }else{
-  if(year===2007&&id===9)return
-  if(!four&&id===8)return
-  if(!five&&[2,5,6,11,17].includes(id))return
-  if(!ios5&&[3,10,13,18].includes(id))return
+ }else if(iosMajor===4||iosMajor===5){
+  // Retain the 114px assets for designs unchanged in iOS 6.
+  if(artwork['ios4/'+name])key='ios4/'+name
  }
  if(!artwork[key])return
  return new Promise(resolve=>{
@@ -98,7 +99,7 @@ export function icon(i,x,y,d){
   c.drawImage(tiles[i],0,0,57,57);c.restore();return
  }
  box(0,0,57,57,grad(0,57,...colors[i].split(' ').map(v=>'#'+v)),10);c.clip()
- if(early&&i===1){
+ if(year<=2011&&i===1){
   box(0,0,57,57,'white')
   box(0,0,57,17,grad(0,17,'#ffb5ac','#ef7370','#c70000'))
   box(0,17,57,5,grad(17,5,'#0004','#0000'))

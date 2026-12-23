@@ -13,9 +13,9 @@ import {proportional,pixelScale,setPaneSize,radius,c,box,txt,line,path,dot,grad,
 import {reply,names} from './replies'
 const flat=hardwareFlat||fiveC
 // Original 320x480 SpringBoard coordinates, shared by drawing and drag targets.
-const early=year===2008||year===2009
-const gridX=early?(year===2008?18:17):flat?22:11,gridY=early?33:notch?36:flat?26:30
-const pitchX=early?76:flat?75:80,pitchY=early?88:notch?82:flat?75:84
+const early=year<=2009,retinaClassic=year===2010||year===2011
+const gridX=year<=2011?(year<=2008?18:17):flat?22:11,gridY=year===2007?39:year<=2011?33:notch?36:flat?26:30
+const pitchX=year<=2011?76:flat?75:80,pitchY=year===2007?90:year<=2011?88:notch?82:flat?75:84
 const centerX=gridX+(flat?25:28),centerY=gridY+(flat?25:28)
 const sketchEnabled=version.startsWith('iOS ')&&parseInt(version.slice(4))>=9
 const extra=screenHeight-480, bodyHeight=screenHeight-20
@@ -465,9 +465,17 @@ function homeIcon(id,x,y){
   return
  }
  if(liquid)glass(x,y,57,57,14,'#e8f3ff69')
- else
- box(x,y,57,57,flat?'#d6dfedde':'#28292b',11)
- if(!flat)box(x+2,y+2,53,53,grad(y,53,'#36383e','#686b71'),9)
+ else if(retinaClassic){
+  box(x,y,57,57,grad(y,57,'#fff','#83858a','#bbb'),11)
+  box(x+2,y+2,53,53,grad(y,53,'#141418','#34363e'),9)
+  for(let j=7;j<52;j+=3){
+   box(x+j,y+6,.5,45,'#ffffff0b')
+   box(x+6,y+j,45,.5,'#ffffff0e')
+  }
+ }else{
+  box(x,y,57,57,flat?'#d6dfedde':'#28292b',11)
+  if(!flat)box(x+2,y+2,53,53,grad(y,53,'#36383e','#686b71'),9)
+ }
  folder.items.slice(0,9).forEach((item,n)=>{
   c.save();c.translate(x+5+n%3*16,y+5+Math.floor(n/3)*16)
   c.scale(.245,.245);icon(item,0,0,now);c.restore()
@@ -605,7 +613,7 @@ function tile(i,x,y){
  }else{
  homeIcon(i,x,y)
  c.shadowColor='#000';c.shadowBlur=four?2:1;c.shadowOffsetY=four?2:1
- txt(folderName(i),x+28.5,y+(early&&y===399?74:68),early?11:13,early&&y<399?'#bdbdbd':'white',700,'center',78);c.shadowBlur=c.shadowOffsetY=0
+ txt(folderName(i),x+28.5,y+(early&&y===399?74:68),early?11:retinaClassic?12:13,early&&year!==2007&&y<399?'#bdbdbd':'white',700,'center',78);c.shadowBlur=c.shadowOffsetY=0
  }
  const badgeX=x+25.5+28.5*pixelScale
  const overdue=i===26?reminders.filter(r=>!r.done&&r.due&&r.due<=Date.now()).length:0
@@ -730,16 +738,17 @@ function home(){
   ;(lift?.preview??board).tray.forEach((id,j)=>{if(lift?.id!==id)homeIcon(id,dockX(j),-57)})
   c.restore()
   box(0,455+extra,320,25,grad(455+extra,25,'#30374200','#303742eb'))
+ }else if(year===2007){
+  box(0,389,320,91,grad(389,91,'#494949','#999','#e5e5e5','#6c6c6c'))
+  for(let j=0;j<320;j+=2)box(j,389,1,91,'#0002')
+  box(0,464,320,16,'#555')
  }else if(early){
   box(0,389,320,91,grad(389,91,'#353535','#888','#aaa','#555'))
   for(let y=390;y<465;y+=3)for(let x=y%2*2;x<320;x+=4)box(x,y,2,1,'#0009')
   box(0,464,320,16,'#656565')
- }else{
-  box(0,389,320,91,grad(389,91,'#888','#444','#171717','#666'))
-  for(let j=0;j<320;j+=3)box(j,390,1,90,'#fff2')
  }
  pages()
- dockTiles(early?399:397+extra)
+ dockTiles(early?399:retinaClassic?401:397+extra)
  if(year===2009){
   if(!editing)target(132,354,21,34,spotlight)
   line('M145 378l3 3','#888',1.6)
@@ -750,7 +759,7 @@ function home(){
   }
  }else if(pageCount()>1)for(let j=0;j<pageCount();j++){
  let x=160+(j-(pageCount()-1)/2)*28
- dot(x,372+extra,4,j===springPage?'white':'#ffffff69');target(x-14,354+extra,28,34,()=>settlePage(j))
+ dot(x,retinaClassic?385:372+extra,retinaClassic?3:4,j===springPage?'white':'#ffffff69');target(x-14,retinaClassic?373:354+extra,28,retinaClassic?24:34,()=>settlePage(j))
  }
 }
 const blue=['#92abca','#56769e','#48678f'],green=['#96ed82','#3caf31','#268421'],red=['#ff9696','#df2828','#aa0303']
