@@ -339,14 +339,15 @@ sim.swipe(start,{x:105,y:200},false);texts=[];sim.draw(start)
 has('FaceTime');has('Health');assert.equal(texts.filter(t=>t==='Music').length,1)
 sim.swipe(start,{x:75,y:200},true);clock+=70;texts=[];sim.draw();has('Health');has('FaceTime')
 draw();has('FaceTime');assert(!texts.includes('Health'));home()
-let plays=0,stops=0
+let plays=0,stops=0,notesPlayed=[]
 global.AudioContext=class {
  decodeAudioData(bytes){
   assert(bytes.byteLength>500)
   return {then(cb){cb(bytes);return {catch:noop}}}
  }
  createBufferSource(){return {connect:x=>x,start(){plays++},stop(){stops++}}}
- createGain(){return {gain:{},connect:noop}}
+ createGain(){return {gain:{setValueAtTime:noop,exponentialRampToValueAtTime:noop},connect:noop}}
+ createOscillator(){return {frequency:{},connect:x=>x,start(){notesPlayed.push(this.frequency.value)},stop:noop}}
 }
 sim.unlockAudio()
 tap(196,350);tap(110,298);has('Opening');has('Note')
@@ -372,6 +373,27 @@ tap(110,198);tap(31,41);has('Sonar')
 assert.equal(JSON.parse(localStorage.iphone07).ringtone,'Sonar')
 tap(120,390);has('Incoming call');tap(222,296);has('Simulated call');home()
 launch(8);tap(150,455);has('Alarm off');has('Alarm');home()
+const realInterval=global.setInterval
+let stepSong
+global.setInterval=fn=>{stepSong=fn}
+for(const model of ['iPhone 3GS','iPhone 4S']){
+ boot(model);sim.unlockAudio();launch(15);has('Songs')
+ const tunes=['Pacific Morning','Neon Lights','After the Rain','Ferry Ride','Pinecone Waltz','Rocket Arcade']
+ const sequences=new Set()
+ for(const [j,name] of tunes.entries()){
+  tap(90,90+j*60);has(name);has('Ⅱ')
+  notesPlayed=[]
+  for(let i=0;i<256;i++)stepSong()
+  assert(notesPlayed.length>200&&notesPlayed.every(hz=>Number.isFinite(hz)&&hz>0))
+  sequences.add(notesPlayed.join(','))
+  tap(30,42);has('Songs')
+ }
+ assert.equal(sequences.size,6)
+ tap(90,390);tap(255,427);has('Pacific Morning')
+ tap(65,427);has('Rocket Arcade');tap(160,427);has('▶')
+ notesPlayed=[];stepSong();assert.equal(notesPlayed.length,0);home()
+}
+global.setInterval=realInterval
 delete global.AudioContext
 for(const [model,year,version] of [['iPhone 7',2016,'10.0'],['iPhone 8',2017,'11.0'],['iPhone X',2017,'11.1'],['iPhone 11',2019,'13.0']]){
  boot(model)

@@ -1287,19 +1287,55 @@ function clock(){
  txt(now.toLocaleTimeString('en-US',{timeZone:tz,hour:'numeric',minute:'2-digit'}),301,y+h/2,20,'white',400,'right')
  })
 }
-const music=['Pacific Morning','Neon Lights','After the Rain']
-setInterval(()=>{
+// Eighth-note steps in semitones above A3. A null leaves room for the decay.
+const rest=null
+const scores=[
+ {title:'Pacific Morning',notes:[0,7,12,16,14,12,7,4,5,12,16,19,16,12,9,7]},
+ {title:'Neon Lights',notes:[0,3,7,10,12,10,7,3,-2,2,5,9,10,9,5,2]},
+ {title:'After the Rain',notes:[12,9,5,0,2,5,9,14,11,7,4,0,-1,4,7,11]},
+ {title:'Ferry Ride',length:.38,bass:[0,7,5,12,2,9,7,11,0,7,5,12,7,11,0,7],notes:[
+  4,7,12,rest,16,14,12,7, 9,rest,12,9,5,rest,4,5,
+  6,9,14,rest,18,16,14,9, 11,14,16,14,11,rest,7,rest,
+  4,7,12,rest,16,19,16,12, 14,12,9,rest,5,9,12,9,
+  11,rest,14,11,7,9,11,14, 12,rest,7,4,0,rest,rest,rest
+ ]},
+ {title:'Pinecone Waltz',pulse:3,voice:'sine',length:.85,bass:[5,12,0,7,2,9,7,11,5,12,0,4,7,11,0,7],notes:[
+  9,rest,12,17,16,14, 12,rest,7,4,rest,7,
+  6,rest,9,14,16,18, 19,rest,rest,14,11,7,
+  9,rest,12,17,21,17, 16,rest,12,7,rest,4,
+  11,rest,14,19,16,14, 12,rest,rest,rest,7,4
+ ]},
+ {title:'Rocket Arcade',length:.22,bass:[0,0,8,8,3,3,10,7,0,0,5,5,8,7,0,0],notes:[
+  12,rest,12,15,19,12,rest,19, 20,19,15,rest,12,15,rest,12,
+  10,15,19,22,rest,19,15,10, 17,rest,17,14,11,14,19,rest,
+  12,24,rest,19,15,12,15,19, 17,rest,12,17,20,17,12,8,
+  15,20,24,20,19,14,11,7, 12,rest,19,15,12,rest,rest,rest
+ ]}
+]
+const music=scores.map(song=>song.title)
+function transport(button){
+ if(button===1){playing=!playing;return}
+ track=(track+button-1+music.length)%music.length
+ beat=0
+}
+function playStep(){
  if(!playing)return
- let n=[[0,7,12,16,14,12,7,4,5,12,16,19,16,12,9,7],[0,3,7,10,12,10,7,3,-2,2,5,9,10,9,5,2],[12,9,5,0,2,5,9,14,11,7,4,0,-1,4,7,11]][track][beat%16]
- tone(220*2**(n/12),.54,0,'triangle',true);if(beat%4===0)tone(110*2**(n/12),.8,0,'sine',true)
+ const {notes,bass,pulse=4,voice='triangle',length=.54}=scores[track]
+ const n=notes[beat%notes.length]
+ if(n!==rest)tone(220*2**(n/12),length,0,voice,true)
+ if(beat%pulse===0){
+  const root=bass?bass[(beat/pulse)%bass.length]:n
+  tone(110*2**(root/12),.8,0,'sine',true)
+ }
  beat++;refresh=true
-},235)
+}
+setInterval(playStep,235)
 function player(){
  if(!page){bar('Songs',null,null,playing?'Playing':null,()=>page=1);music.forEach((s,j)=>row(65+j*60,s,'iPhone Sessions',()=>{track=j;beat=0;playing=true;page=1}));return}
  bar(music[track],'Songs',()=>page=0);landscape(track,65,300+extra)
  box(0,365+extra,320,115,grad(365+extra,115,'#60636a','#101114'))
  box(15,379+extra,290,4,'#888');box(15,379+extra,290*(beat%256)/256,4,'white')
- ;['◀◀',playing?'Ⅱ':'▶','▶▶'].forEach((s,j)=>{txt(s,65+j*95,427+extra,28);target(18+j*95,392+extra,94,74,()=>{if(j===1)playing=!playing;else{track=(track+j+2)%3;beat=0}})})
+ ;['◀◀',playing?'Ⅱ':'▶','▶▶'].forEach((s,j)=>{txt(s,65+j*95,427+extra,28);target(18+j*95,392+extra,94,74,()=>transport(j))})
 }
 function switchRow(y,label,on,fn){
  if(flat){
@@ -1346,7 +1382,7 @@ const quotes=[['AAPL','122.04','+1.15'],['GOOG','522.70','−2.61'],['YHOO','27.
 const bookmarks=[
  {title:'iPhone',body:'A phone, a widescreen iPod, and an internet communicator. Introduced in 2007.'},
  {title:'Seattle',body:'Explore the waterfront, Pike Place Market and the ferries of Puget Sound.'},
- {title:'Music',body:'Open '+apps[15]+' to listen to three original instrumental loops.'},
+ {title:'Music',body:'Open '+apps[15]+' to listen to '+music.length+' original instrumental loops.'},
  {title:'Fun',match:/\bfun\b/i,subtitle:'Seattle adventures for age 7',activities:[
   ['Ferry detective','On the waterfront, spot a ferry, a gull and a boat smaller than the ferry.'],
   ['Build a tiny Seattle','Build downtown with blocks. Can you make the Space Needle the tallest?'],
@@ -1856,7 +1892,7 @@ function modernControls(){
  ;['◀◀',playing?'Ⅱ':'▶','▶▶'].forEach((label,i)=>{
   const x=right+wide*(i+1)/4,y=top+wide-26
   txt(label,x,y,i===1?21:10)
-  target(x-16,y-18,32,36,()=>{if(i===1)playing=!playing;else track=(track+i-1+music.length)%music.length})
+  target(x-16,y-18,32,36,()=>transport(i))
  })
  button(0,2,'↻',()=>portrait=!portrait,portrait)
  button(1,2,'alarm',()=>open(8,2))
@@ -1946,7 +1982,7 @@ function panelCenter(){
  txt(playing?music[track]:'Music',235,top+44,15,'white',600,'center',123)
  ;['◀',playing?'Ⅱ':'▶','▶▶'].forEach((s,j)=>{
   const x=195+40*j
-  txt(s,x,top+90,16);target(x-18,top+68,36,46,()=>{if(j===1)playing=!playing;else track=(track+j+2)%3})
+  txt(s,x,top+90,16);target(x-18,top+68,36,46,()=>transport(j))
  })
  ;[['↻',portrait,()=>portrait=!portrait],['☾',dnd(),toggleQuiet]].forEach(([label,on,fn],j)=>{
   const x=16+75*j
@@ -2002,7 +2038,7 @@ function controlCenter(){
  txt(music[track],160,402,13,'#172031',400)
  ;['◀◀',playing?'Ⅱ':'▶','▶▶'].forEach((v,j)=>{
   txt(v,95+j*65,426,17,'#172031')
-  target(66+j*65,412,58,30,()=>{if(j===1)playing=!playing;else{track=(track+j+2)%3;beat=0}})
+  target(66+j*65,412,58,30,()=>transport(j))
  })
  slider(460,vol/16,v=>vol=v*16,'−','+')
  ;[22,8,9,3].forEach((id,j)=>{
