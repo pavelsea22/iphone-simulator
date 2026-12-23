@@ -1462,12 +1462,89 @@ function safari(){
  landscape(bookmarks.indexOf(entry)+1,179,174)
  wrap(entry?.body||"No matching offline page. Try iPhone, Seattle, Music, Fun or Misha's Camp.",273).forEach((s,j)=>txt(s,20,380+j*22,16,'#222',400,'left'))
 }
+function orca(t){
+ box(0,0,320,300,grad(0,171,'#5097ca','#ffe0ae'))
+ dot(245,67,28,'#fff5c5')
+ path('M0 160V113L64 79 106 109 179 58 265 123 320 95V165Z','#6489a1')
+ path('M139 86L179 58 222 91 186 78 176 85 164 76Z','#ffefe2')
+ path('M0 162V121Q68 125 137 153Q230 148 320 119V162Z','#26485b')
+ box(0,160,320,140,grad(160,140,'#439eaf','#092f50'))
+ for(let j=0;j<44;j++)box(240+Math.sin(j*92+t)*j,160+j*2,13,1,'#ffeac388')
+ for(let j=0;j<64;j++)box((j*73+350-t*16)%350-30,163+j*37%134,15,1,'#adf1ff77')
+ // Follow a shallow arc above the waterline, hiding the submerged body.
+ c.save();box(0,0,320,224,'#0000');c.clip()
+ c.translate(t*40-80,227+31*Math.cos(t*Math.PI/3))
+ c.rotate(-.33*Math.sin(t*Math.PI/3))
+ path('M-86 8Q-42 -13 -12 -19Q-12 -37 -25 -53Q-3 -49 8 -20C66 -22 82 4 61 11Q33 29 -38 10L-69 15Z','#091625')
+ path('M-33 9Q8 24 63 7Q56 21 12 21Z M29 -8Q43 -17 50 -8Q38 0 29 -8','#fff')
+ c.restore()
+ for(let j=0;j<12;j++)box(t*40-164+j*11,224+3*Math.sin(5*t+j),18,2,'#c6f2fa')
+}
+function rocket(t){
+ box(0,0,320,300,grad(0,300,'#100f36','#422477','#cf6381'))
+ for(let j=0;j<90;j++)dot(j*137%320,(j*51+t*(25+10*(j%3)))%300,.6+j%3*.42,'#fff9d9')
+ c.save();c.translate(260,t*38-80);c.rotate(-.34)
+ dot(0,0,44,grad(-44,88,'#ffefa6','#ef835f','#aa4361'))
+ line('M-71 0C-72 22 72 22 71 0M-71 0Q-71 -8 -42 -10M71 0Q71 -8 42 -10','#ffdcaa',6)
+ c.restore()
+ c.save();c.translate(132+42*Math.sin(t*Math.PI/6),154+15*Math.sin(t*Math.PI/3))
+ c.rotate(.2*Math.cos(t*Math.PI/6))
+ path('M-14 32Q-15 55 0 '+(82+7*Math.sin(17*t))+'Q15 55 14 32Z','#ff772c')
+ path('M-8 33L0 66 8 33Z','#fff6a0')
+ path('M-15 0Q-37 19 -34 49L0 26 34 49Q37 19 15 0Z','#ee4747')
+ path('M-16 34Q-30 -24 0 -61Q30 -24 16 34Z','#e0edf6')
+ path('M-16 -33Q-11 -49 0 -61Q11 -49 16 -33Z','#ff5145')
+ dot(0,-8,14,'#36537c');dot(0,-8,10,'#41c5ec');dot(-3,-12,3,'white')
+ c.restore()
+}
+function fireflies(t){
+ box(0,0,320,300,grad(0,235,'#0f193d','#404889','#ef9470'))
+ dot(89,57,23,'#fff5cd')
+ for(let j=0;j<45;j++)dot(j*59%320,j*43%130,1,'#fffd')
+ for(let j=0;j<16;j++){
+  c.save();c.translate(j*22,244);c.scale(1,1+.52*Math.cos(j*1.6))
+  path('M0 -150L-26 -70H-15L-39 -17H-5V0H5V-17H39L15 -70H26Z',j%2?'#142941':'#1a3950')
+  c.restore()
+ }
+ box(0,222,320,78,'#102438')
+ path('M122 245L175 151H248L306 245Z','#cb6836')
+ path('M122 245L175 151 228 245Z','#ffbb56')
+ path('M151 245L175 184 199 245Z','#fff4a1')
+ for(let j=0;j<26;j++){
+  const phase=j*71+t*Math.PI/6,x=j*57%320+21*Math.sin(phase),y=112+j*47%165+18*Math.cos(2*phase)
+  c.globalAlpha=.55+.45*Math.sin(phase*3)
+  dot(x,y,8,'#faff6622');dot(x,y,4,'#eeff7744');dot(x,y,1.8,'#ffffad')
+ }
+ c.globalAlpha=1
+}
+const clips=[
+ ['Sunset on the Sound'],['Moonrise'],['Golden Hour'],
+ ['Orca on the Sound',orca],['Rocket to Saturn',rocket],['Camp Fireflies',fireflies]
+]
+let clipStart=0
+function videos(){
+ bar(apps[app],page?apps[app]:null,()=>page=0)
+ if(!page){
+  const h=Math.min(70,Math.floor((screenHeight-65)/clips.length))
+  clips.forEach(([title,animate],j)=>row(65+j*h,title,(animate?'Animation':'Landscape')+' • Tap to play',()=>{
+   page=j+1;clipStart=performance.now()
+  },h))
+  return
+ }
+ const [title,animate]=clips[page-1]
+ txt(title,160,82,16,'#203448')
+ if(animate){
+  c.save();box(0,100,320,300,'black');c.clip();c.translate(0,100)
+  animate((performance.now()-clipStart)%12000/1000)
+  c.restore()
+ }else{
+  landscape(page,100,300);dot(110+70*Math.sin(Date.now()/2200),167,8,'#fff9')
+ }
+ btn(80,410,160,45,'Stop',()=>page=0)
+}
 function other(){
  switch(app){
- case 4:case 28:
- bar(apps[app],page?apps[app]:null,()=>page=0)
- if(!page)['Sunset on the Sound','Moonrise','Golden Hour'].forEach((n,j)=>row(65+70*j,n,'Landscape • Tap to play',()=>page=j+1))
- else{landscape(page,100,300);dot(110+70*Math.sin(Date.now()/2200),167,8,'#fff9');btn(80,410,160,45,'Stop',()=>page=0)}break
+ case 4:case 28:videos();break
  case 5:
  bar('Stocks');quotes.forEach(([s,price,change],i)=>row(65+i*55,s,price+'   '+change,()=>stock=i,55))
  box(0,230,320,250+extra,grad(230,250+extra,'#244b7a','#001024'));txt(['Apple','Google','Yahoo!'][stock]+' · '+year+' demo',160,258)

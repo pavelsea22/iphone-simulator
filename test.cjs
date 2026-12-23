@@ -373,6 +373,15 @@ tap(110,198);tap(31,41);has('Sonar')
 assert.equal(JSON.parse(localStorage.iphone07).ringtone,'Sonar')
 tap(120,390);has('Incoming call');tap(222,296);has('Simulated call');home()
 launch(8);tap(150,455);has('Alarm off');has('Alarm');home()
+for(const model of ['iPhone 3GS','iPhone 4S']){
+ boot(model);launch(model==='iPhone 3GS'?4:5);has('YouTube')
+ for(const [j,title] of ['Orca on the Sound','Rocket to Saturn','Camp Fireflies'].entries()){
+  has(title);tap(90,65+(j+3.5)*69);has('Stop');has(title)
+  for(let frame=0;frame<12;frame++){draw();has(title)}
+  tap(160,430);has('Sunset on the Sound')
+ }
+ home()
+}
 const realInterval=global.setInterval
 let stepSong
 global.setInterval=fn=>{stepSong=fn}
