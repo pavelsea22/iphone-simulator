@@ -12,6 +12,11 @@ import {cellular,iosMajor,duo,panel,gen,pro,single,capture,island,widgets,model,
 import {proportional,pixelScale,setPaneSize,radius,c,box,txt,line,path,dot,grad,icon,iconsReady,apps,surface,fontFamily} from './display'
 import {reply,names} from './replies'
 const flat=hardwareFlat||fiveC
+// Original 320x480 SpringBoard coordinates, shared by drawing and drag targets.
+const early=year===2008||year===2009
+const gridX=early?(year===2008?18:17):flat?22:11,gridY=early?33:notch?36:flat?26:30
+const pitchX=early?76:flat?75:80,pitchY=early?88:notch?82:flat?75:84
+const centerX=gridX+(flat?25:28),centerY=gridY+(flat?25:28)
 const sketchEnabled=version.startsWith('iOS ')&&parseInt(version.slice(4))>=9
 const extra=screenHeight-480, bodyHeight=screenHeight-20
 const storageKey=panel?'iphone:'+model:'iphone'+String(year).slice(-2)
@@ -410,16 +415,16 @@ function moveIcon(start,end,done){
  if(y>=screenHeight-(flat?82:91)){
   area='tray'
   const count=Math.min(4,tray.length+Number(!tray.includes(id)))
-  index=Math.floor((x-160)/(flat?75:80)+count/2)
+  index=Math.floor((x-160)/pitchX+count/2)
   index=Math.max(0,Math.min(count-1,index))
-  cx=160+(index-(tray.length-1)/2)*(flat?75:80)
+  cx=160+(index-(tray.length-1)/2)*pitchX
   cy=screenHeight-(notch?36:flat?49:55)
  }else{
   area='grid'
-  const row=Math.round((y-(notch?61:flat?51:58))/(notch?82:flat?75:84))-(widgets&&!springPage?2:0)
-  const col=Math.min(3,Math.max(0,Math.floor((x-(flat?10:0))/(flat?75:80))))
-  cx=(flat?47:39)+col*(flat?75:80)
-  cy=(notch?61:flat?51:58)+Math.max(0,row+(widgets&&!springPage?2:0))*(notch?82:flat?75:84)
+  const row=Math.round((y-centerY)/pitchY)-(widgets&&!springPage?2:0)
+  const col=Math.min(3,Math.max(0,Math.floor((x-(centerX-pitchX/2))/pitchX)))
+  cx=centerX+col*pitchX
+  cy=centerY+Math.max(0,row+(widgets&&!springPage?2:0))*pitchY
   if(row<0)cy=-100
   index=startIndex(springPage)+Math.max(0,Math.min((springPage?slots:firstPage)-1,row*4+col))
  }
@@ -540,7 +545,7 @@ function drawLift(){
  c.shadowColor='#0008';c.shadowBlur=8;c.shadowOffsetY=4
  homeIcon(id,-28,-28);c.restore()
 }
-function dockX(j){return (flat?22:11)+(j+(4-(lift?.preview??board).tray.length)/2)*(flat?75:80)}
+function dockX(j){return gridX+(j+(4-(lift?.preview??board).tray.length)/2)*pitchX}
 function dockTiles(y){(lift?.preview??board).tray.forEach((id,j)=>tile(id,dockX(j),y))}
 function deleteDialog(){
  const id=deleting
@@ -600,7 +605,7 @@ function tile(i,x,y){
  }else{
  homeIcon(i,x,y)
  c.shadowColor='#000';c.shadowBlur=four?2:1;c.shadowOffsetY=four?2:1
- txt(folderName(i),x+28.5,y+68,13,'white',700,'center',78);c.shadowBlur=c.shadowOffsetY=0
+ txt(folderName(i),x+28.5,y+(early&&y===399?74:68),early?11:13,early&&y<399?'#bdbdbd':'white',700,'center',78);c.shadowBlur=c.shadowOffsetY=0
  }
  const badgeX=x+25.5+28.5*pixelScale
  const overdue=i===26?reminders.filter(r=>!r.done&&r.due&&r.due<=Date.now()).length:0
@@ -677,7 +682,7 @@ function pages(){
   const items=(lift?.preview??board).grid.slice(startIndex(p),startIndex(p+1))
   const offset=widgets&&!p?8:0
   if(offset)homeWidgets(x,notch?36:26)
-  items.forEach((id,j)=>tile(id,x+(flat?22:11)+j%4*(flat?75:80),(notch?36:flat?26:30)+Math.floor((j+offset)/4)*(notch?82:flat?75:84)))
+  items.forEach((id,j)=>tile(id,x+gridX+j%4*pitchX,gridY+Math.floor((j+offset)/4)*pitchY))
  }
 }
 function spotlight(){open(42);edit()}
@@ -725,7 +730,7 @@ function home(){
   ;(lift?.preview??board).tray.forEach((id,j)=>{if(lift?.id!==id)homeIcon(id,dockX(j),-57)})
   c.restore()
   box(0,455+extra,320,25,grad(455+extra,25,'#30374200','#303742eb'))
- }else if(year===2009){
+ }else if(early){
   box(0,389,320,91,grad(389,91,'#353535','#888','#aaa','#555'))
   for(let y=390;y<465;y+=3)for(let x=y%2*2;x<320;x+=4)box(x,y,2,1,'#0009')
   box(0,464,320,16,'#656565')
@@ -734,7 +739,7 @@ function home(){
   for(let j=0;j<320;j+=3)box(j,390,1,90,'#fff2')
  }
  pages()
- dockTiles(397+extra)
+ dockTiles(early?399:397+extra)
  if(year===2009){
   if(!editing)target(132,354,21,34,spotlight)
   line('M145 378l3 3','#888',1.6)

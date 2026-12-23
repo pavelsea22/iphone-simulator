@@ -57,10 +57,14 @@ const colors=['25b300 b3ff2a','f00 fff','50b9ff fff','aaa 333','c89661 754426','
 // Matching classic artwork from https://github.com/zagnut531/iOS-6-Icons
 // Use the canvas variants below for designs that changed between releases.
 const tiles=[]
+const early=year===2008||year===2009
 export const iconsReady=Promise.all(apps.map((name,id)=>{
- if(year===2009||typeof Image==='undefined')return
+ if(typeof Image==='undefined')return
  let key=name
- if(flat){
+ if(early){
+  // The chart and handset changed in OS 3. Calendar always renders today's date.
+  key=(id===5||id===12?'os'+(year-2006)+'/':'early/')+name
+ }else if(flat){
   // Keep the circled tools on iOS 8/10, and the later News mark on iOS 13.
   if(!recent&&id!==11||seven&&id===18)return
   if(widgets&&id===15)return
@@ -78,7 +82,7 @@ export const iconsReady=Promise.all(apps.map((name,id)=>{
   const img=new Image()
   img.onload=()=>{tiles[id]=img;resolve()}
   img.onerror=()=>resolve()
-  img.src='data:image/'+(flat?'webp':'jpeg')+';base64,'+artwork[key]
+  img.src='data:image/'+(early?'png':flat?'webp':'jpeg')+';base64,'+artwork[key]
  })
 }))
 export function icon(i,x,y,d){
@@ -90,10 +94,18 @@ export function icon(i,x,y,d){
  }
  c.save();c.translate(x,y)
  if(tiles[i]){
-  c.beginPath();c.roundRect(0,0,57,57,11);c.clip()
+  c.beginPath();c.roundRect(0,0,57,57,early?10:11);c.clip()
   c.drawImage(tiles[i],0,0,57,57);c.restore();return
  }
  box(0,0,57,57,grad(0,57,...colors[i].split(' ').map(v=>'#'+v)),10);c.clip()
+ if(early&&i===1){
+  box(0,0,57,57,'white')
+  box(0,0,57,17,grad(0,17,'#ffb5ac','#ef7370','#c70000'))
+  box(0,17,57,5,grad(17,5,'#0004','#0000'))
+  txt(d.toLocaleDateString('en-US',{weekday:'long'}),28.5,9,10,'white',700,'center',54)
+  txt(d.getDate(),28.5,39,39,'#262626',700)
+  c.restore();return
+ }
  if(year!==2009||!classic(i))switch(i){
  case 0:c.shadowBlur=4;c.shadowColor='#4549';box(5,9,47,34,'white',17);path('M18 39Q18 46 11 49Q22 49 28 41','white');c.shadowBlur=0;if(!modern)txt('SMS',28.5,27,16,'#5acc09',700);break
  case 1:box(0,0,57,57,'#fff');box(0,0,57,16,grad(0,16,'#fa745f','#be0000'));txt(d.toLocaleDateString('en-US',{weekday:'long'}),28.5,9,10,'white',700,'center',54);txt(d.getDate(),28.5,38,39,'#111',400);break

@@ -1,3 +1,4 @@
+import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {colorPicker} from './finishes'
 import {duo,fiveC,models,panel,gen,mini,pro,single,actionButton,capture,model,year,recent,seven,notch,eleven,topInset,fullHeight,body as dimensions,flat,five,screenHeight,four,ios5,curved,capacity,serial} from './models'
 import * as T from 'three'
@@ -58,6 +59,12 @@ function detailRail(material){
     float aa=max(0.001,0.5*fwidth(railPos.y));
     float metal=smoothstep(0.5-aa,0.5+aa,seamDistance);
     outgoingLight=mix(vec3(0.012,0.013,0.016)+0.045*outgoingLight,outgoingLight,metal);`:''
+ // Paint the fold gap on the rail so it follows the corners.
+ const fold=duo?`
+    float distanceZ=abs(railPos.z-(${mid.toFixed(3)}));
+    float featherZ=max(0.001,0.5*fwidth(railPos.z));
+    float gap=1.0-smoothstep(0.34-featherZ,0.34+featherZ,distanceZ);
+    outgoingLight=mix(outgoingLight,vec3(0.004),gap);`:''
  const tray=squared?'':`
     vec2 p=railPos.yz-vec2(${recent?'8.0':'9.0'},${mid.toFixed(3)});
     float radiusMM=${recent?'1.28':'1.15'};
@@ -72,7 +79,7 @@ function detailRail(material){
   const varying='varying vec3 railPos;\n'
   shader.vertexShader=varying+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
     railPos=position;`)
-  shader.fragmentShader=varying+shader.fragmentShader.replace('#include <opaque_fragment>',bands+tray+'\n#include <opaque_fragment>')
+  shader.fragmentShader=varying+shader.fragmentShader.replace('#include <opaque_fragment>',bands+fold+tray+'\n#include <opaque_fragment>')
  }
 }
 const painters=[]
@@ -525,15 +532,20 @@ let openedScreen,closedParts,openParts
 if(duo){
  // The cover and camera sit on opposite leaves. Reuse the camera and
  // engraving on the right leaf when switching to the inner display.
- mesh(new T.BoxGeometry(.85,height-23,9.4),silver,-edge+.16,0,mid)
- for(const side of [-1,1])mesh(new T.BoxGeometry(.16,height-25,.68),dark,side*(edge+.01),0,mid)
+ mesh(new RoundedBoxGeometry(.85,height-26,9.4,6,.42),silver,-edge+.16,0,mid).name='hinge'
  closedParts=phone.children.slice()
  const w=164.6,h=117.8,b=5.56-5.2
- loft([[w-1,h-1,11,b],[w,h,11.5,b+.55],[w,h,11.5,5],[w-1,h-1,11,5.56]],silver)
+ const rim=[]
+ for(const side of [-1,1])for(let j=0;j<=8;j++){
+  const angle=(j+(side<0?-8:0))*Math.PI/16
+  const inset=.5*(1-Math.cos(angle))
+  rim.push([w-2*inset,h-2*inset,11.5-inset,(side<0?b+.5:5.06)+.5*Math.sin(angle)])
+ }
+ loft(rim,silver).name='inner frame'
  cap(w-1,h-1,11,5.56,dark)
  cap(w-1,h-1,11,b,silver,true)
  cap(77.2,112.3,9,b-.06,dark,true).position.x=-41.15
- mesh(new T.BoxGeometry(.7,h-1,.15),dark,0,0,b-.06)
+ cap(.7,h-1.4,.35,b-.06,dark,true)
  openedScreen=cap(2670*25.4/430,1878*25.4/430,8.8,5.59,material(inner))
  openedScreen.material.onBeforeCompile=screen.material.onBeforeCompile
  for(const part of closedParts){

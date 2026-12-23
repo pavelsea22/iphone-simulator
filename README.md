@@ -10,7 +10,7 @@ Choose a swatch under the model name to change the finish without closing the cu
 
 Weather uses [Open-Meteo](https://open-meteo.com/) for current conditions and five days of forecasts in Fahrenheit. Swipe or tap the arrows to change cities. Forecasts refresh after 15 minutes while visible and require a network connection. The classic Weather icon keeps its printed 73°.
 
-On the 3GS, swipe right from the first Home screen or tap the magnifying glass for Spotlight. Search installed apps, contacts and notes. The icons are canvas recreations based on the [iPhone OS 3 Home screen](https://en.wikipedia.org/wiki/IPhone_OS_3).
+On the 3GS, swipe right from the first Home screen or tap the magnifying glass for Spotlight. Search installed apps, contacts and notes. Calendar draws the current weekday and date.
 
 ### Maps
 
@@ -31,6 +31,7 @@ The device shells use [iPhone 7](https://support.apple.com/en-gb/111943), [iPhon
 ### Media sources
 
 - [iOS Wallpapers](https://github.com/SniperGER/iOS-Wallpapers) for the Earth, water droplets, ripples, night sky, and iOS 10, 11 and 13 backgrounds
+- Apple’s 57×57 icons cropped from GSMArena’s [iPhone 3G](https://www.gsmarena.com/iphone_3g-review-272p3.php) and [3GS](https://www.gsmarena.com/apple_iphone_3gs-review-369p4.php) screenshots (gsmarena_s001.jpg and gsmarena_002.jpg). Shared designs use the unobstructed tile, including Mail without its unread badge.
 - [iOS 6 Icons](https://github.com/zagnut531/iOS-6-Icons) for selected classic app icons
 - [iOS System Sounds](https://github.com/rob-paprocki/iOS-System-Sounds) and [iOSSystemSounds](https://github.com/extratone/iOSSystemSounds) for recorded interface effects
 - [iOS Ringtones](https://github.com/swiftycode256/ios-ringtones) and [iOS 7 Ringtones](https://github.com/newu/ios-7-ringtones-mp3) for Alarm, Radar, Marimba, Opening, Sonar, Xylophone and Note

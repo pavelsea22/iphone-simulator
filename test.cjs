@@ -108,6 +108,12 @@ global.Image=class{
    this.width=640;this.height=960;this.onload();return
   }
   assert(this.name)
+  if(url.startsWith('data:image/png')){
+   const png=Buffer.from(data,'base64')
+   assert.equal(png.toString('ascii',1,4),'PNG')
+   assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20)],[57,57])
+   this.onload();return
+  }
   const jpeg=Buffer.from(data,'base64')
   assert.equal(jpeg.readUInt16BE(0),0xffd8)
   assert.equal(jpeg.readUInt16BE(jpeg.length-2),0xffd9)
@@ -124,8 +130,17 @@ checkTile(0,null);checkTile(9,null);checkTile(15,null);checkTile(12,'Phone')
 assert(!texts.includes('App Store'))
 for(const model of ['iPhone 3G','iPhone 3GS','iPhone 4']){
  boot(model)
- checkTile(15,null);checkTile(9,model==='iPhone 3GS'?null:'Calculator')
- checkTile(0,model==='iPhone 4'?'Messages':null)
+ if(model==='iPhone 4'){
+  checkTile(15,null);checkTile(9,'Calculator');checkTile(0,'Messages')
+ }else{
+  const gs=model==='iPhone 3GS'
+  const names=['Text','Calendar','Photos','Camera','YouTube','Stocks','Maps','Weather','Clock','Calculator','Notes','Settings','Phone','Mail','Safari','iPod','Contacts','iTunes','App Store']
+  if(gs){names[0]='Messages';names.push('Compass','Voice Memos')}
+  for(const [id,name] of names.entries()){
+   const prefix=['Phone','Stocks'].includes(name)?(gs?'os3/':'os2/'):'early/'
+   checkTile(id,id===1?null:prefix+name)
+  }
+ }
  // Sample outside the transparent rear lettering layer.
  const rearRay=new T.Raycaster(new T.Vector3(26,0,-100),new T.Vector3(0,0,1))
  const rear=rearRay.intersectObjects(sim.phone.children)[0].object.material
@@ -153,7 +168,6 @@ for(const model of ['iPhone 3G','iPhone 3GS','iPhone 4']){
  has('Utilities');tap(39,310);has('Calculator');has('Contacts');has('Compass');has('Voice Memos')
  tap(39,120);tap(40,95);has('FaceTime');tap(40,208);has('Simulated FaceTime');home()
  }else{
- for(const id of [...Array(21).keys()])checkTile(id,null)
  sim.swipe({x:36,y:240},{x:246,y:240},true);draw();has('Search iPhone')
  typeText('face');draw();has('No Results');home()
  tap(143,376);typeText('voice');draw();has('Voice Memos');tap(66,84);has('Record');home()
@@ -471,6 +485,10 @@ for(const [model] of sim.models){
 }
 // Duo switches display geometry and hit regions without resetting the app.
 boot('iPhone Duo')
+const hinge=sim.phone.getObjectByName('hinge')
+assert(hinge.geometry.attributes.position.count>100)
+assert(!sim.phone.children.some(o=>o.geometry.type==='BoxGeometry'&&o.geometry.parameters.height>90))
+assert(sim.phone.getObjectByName('inner frame').geometry.attributes.position.count>400)
 tap(272,225);has('PHOTO')
 elements.fold.onclick();draw();has('PHOTO')
 assert.equal(elements.fold.textContent,'Fold')
