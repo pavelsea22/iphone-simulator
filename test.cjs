@@ -144,7 +144,7 @@ for(const model of ['iPhone 3G','iPhone 3GS','iPhone 4']){
   if(gs){names[0]='Messages';names.push('Compass','Voice Memos')}
   for(const [id,name] of names.entries()){
    const prefix=['Phone','Stocks'].includes(name)?(gs?'os3/':'os2/'):'early/'
-   checkTile(id,id===1?null:id===7?'early/Weather73':prefix+name)
+   checkTile(id,id===1?null:id===7?'os1/Weather':prefix+name)
   }
  }
  // Sample outside the transparent rear lettering layer.

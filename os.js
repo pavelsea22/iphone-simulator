@@ -553,6 +553,35 @@ function drawLift(){
  c.shadowColor='#0008';c.shadowBlur=8;c.shadowOffsetY=4
  homeIcon(id,-28,-28);c.restore()
 }
+// Cache the original dock at LCD resolution so its staggered holes stay one pixel wide.
+function originalDock(){
+ const ctx=surface(320,91)
+ const metal=ctx.createLinearGradient(0,0,0,76)
+ for(const [offset,color] of [[0,'#1b1b1c'],[.025,'#515255'],[.13,'#808185'],[.7,'#aaabae'],[1,'#cbccce']])
+  metal.addColorStop(offset,color)
+ ctx.fillStyle=metal
+ ctx.fillRect(0,0,320,76)
+ for(let y=2;y<76;y+=2){
+  for(let x=y%4?3:5;x<318;x+=4){
+   ctx.fillStyle='#101013'
+   ctx.fillRect(x,y,1,1)
+   ctx.fillStyle='#0005'
+   ctx.fillRect(x+1,y,1,1)
+   ctx.fillStyle='#ffffff70'
+   ctx.fillRect(x,y+1,1,1)
+  }
+ }
+ ctx.fillStyle='#85868a'
+ ctx.fillRect(0,76,320,15)
+ const shade=ctx.createLinearGradient(0,0,320,0)
+ shade.addColorStop(0,'#0005')
+ shade.addColorStop(.5,'#0000')
+ shade.addColorStop(1,'#0005')
+ ctx.fillStyle=shade
+ ctx.fillRect(0,0,320,91)
+ return ctx.canvas
+}
+const metalDock=year===2007?originalDock():null
 function dockX(j){return gridX+(j+(4-(lift?.preview??board).tray.length)/2)*pitchX}
 function dockTiles(y){(lift?.preview??board).tray.forEach((id,j)=>tile(id,dockX(j),y))}
 function deleteDialog(){
@@ -738,10 +767,8 @@ function home(){
   ;(lift?.preview??board).tray.forEach((id,j)=>{if(lift?.id!==id)homeIcon(id,dockX(j),-57)})
   c.restore()
   box(0,455+extra,320,25,grad(455+extra,25,'#30374200','#303742eb'))
- }else if(year===2007){
-  box(0,389,320,91,grad(389,91,'#494949','#999','#e5e5e5','#6c6c6c'))
-  for(let j=0;j<320;j+=2)box(j,389,1,91,'#0002')
-  box(0,464,320,16,'#555')
+ }else if(metalDock){
+  c.drawImage(metalDock,0,389)
  }else if(early){
   box(0,389,320,91,grad(389,91,'#353535','#888','#aaa','#555'))
   for(let y=390;y<465;y+=3)for(let x=y%2*2;x<320;x+=4)box(x,y,2,1,'#0009')
