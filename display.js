@@ -63,7 +63,7 @@ export const iconsReady=Promise.all(apps.map((name,id)=>{
  let key=name
  if(early){
   // The chart and handset changed in OS 3. Calendar always renders today's date.
-  key=(id===5||id===12?'os'+(year-2006)+'/':'early/')+name
+  key=id===7?'early/Weather73':(id===5||id===12?'os'+(year-2006)+'/':'early/')+name
  }else if(flat){
   // Keep the circled tools on iOS 8/10, and the later News mark on iOS 13.
   if(!recent&&id!==11||seven&&id===18)return
