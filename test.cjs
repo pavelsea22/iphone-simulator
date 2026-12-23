@@ -236,6 +236,18 @@ tap(50,91);has('Simulated call')
 boot('iPhone 3GS');launch(12);tap(45,425);has('Sam River')
 tap(280,42);typeText('June');tap(280,42);has('June')
 tap(35,42);has('June');sim.swipe({x:80,y:350},{x:80,y:100},true);draw();tap(55,455);has('June')
+boot('iPhone 3GS');launch(13);has('June');has('Sam River')
+tap(60,90);has('contact8@example.com');tap(50,445);has('Re: Hello from June')
+const savedInbox=JSON.parse(localStorage.iphone09).mail.filter(m=>m.folder==='Inbox')
+assert.equal(savedInbox.length,8)
+assert.equal(savedInbox[1].from,'sam@example.com')
+// An old mailbox with a trashed Alex letter and deleted Ben letter.
+localStorage.iphone09=JSON.stringify({mail:[{...savedInbox[2],folder:'Trash',previous:'Inbox'},savedInbox[3]]})
+boot('iPhone 3GS');launch(13);has('Maya');has('Sofia');has('Leo');has('Nina')
+assert(!texts.includes('Alex')&&!texts.includes('Ben'))
+tap(65,160);has('sofia@example.com');tap(280,42)
+boot('iPhone 3GS');launch(13);assert(!texts.includes('Sofia'));has('Nina')
+assert.equal(JSON.parse(localStorage.iphone09).mail.length,5)
 localStorage.iphone09=oldBook
 // Mail is local, independent of Messages, and survives closing the app.
 const beforeMail=localStorage.iphone09

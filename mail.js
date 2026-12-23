@@ -13,12 +13,26 @@ const subject=m=>m.subject.trim()||'(No Subject)'
 const filled=m=>fields.some(k=>m[k].trim())
 
 // This mailbox is entirely local. No network, mailto or Messages transport.
-export function createMail({stored,contacts,save,edit,blur,bar,btn,red,row,wrap,target,notify}){
- const messages=stored??[
+export function createMail({stored,contactCount,contacts,save,edit,blur,bar,btn,red,row,wrap,target,notify}){
+ const messages=stored??[]
+ const letters=[
   ['Saturday jam','I just finished a new tune. Want to come over on Saturday and help me pick a name for it?'],
   ['Waterfront photos','I took a photo of an orca from the ferry! Want to bring your camera next time?'],
-  ['Pizza tonight?','I’m making pizza tonight. What toppings should I put on your half?']
- ].map(([subject,body],i)=>({folder:'Inbox',from:contacts[i].email,to:account,subject,body,time:Date.now()-i*86400000,unread:i===0}))
+  ['Pizza tonight?','I’m making pizza tonight. What toppings should I put on your half?'],
+  ['A song for the ferry','I made up a tune that sounds like a ferry horn. Can you help me write a silly chorus for it?'],
+  ['Orca spotting','I saw two tall fins from the ferry, then a little one! Which animal should we look for on our next trip?'],
+  ['Cookie experiment','I baked star cookies and moon cookies. The moons disappeared first! Which shape should I try next?']
+ ]
+ function welcome(i,time=Date.now()){
+  const {name,email}=contacts[i]
+  const [subject,body]=letters[i]??['Hello from '+name,'Hi! It’s '+name+'. Thanks for adding me to your contacts. What’s the most fun thing you did today?']
+  const from=email||'contact'+(i+1)+'@example.com'
+  return {folder:'Inbox',from,senderName:name,to:account,subject,body,time,unread:i===0||i>=3}
+ }
+ // Contacts are append-only. Older mailboxes already received the first
+ // three letters, even if the user has since permanently deleted them.
+ const first=contactCount??(stored?3:0)
+ for(let i=first;i<contacts.length;i++)messages.push(welcome(i,Date.now()-i*86400000))
  let view='list',folder='Inbox',current,draft,field,scroll=0,limit=0
  const count=f=>messages.filter(m=>m.folder===f&&(f!=='Inbox'||m.unread)).length
  const display=email=>contacts.find(p=>p.email&&p.email.toLowerCase()===email.toLowerCase())?.name||email
@@ -101,19 +115,20 @@ export function createMail({stored,contacts,save,edit,blur,bar,btn,red,row,wrap,
   bar(folder,'Mailboxes',()=>show('folders'),'Compose',()=>compose())
   const items=messages.filter(m=>m.folder===folder)
   if(!items.length)txt('No Mail',160,H/2,21,gray,400)
-  viewport(65,bottom,items.length*77,top=>items.forEach((m,i)=>{
-   const y=top+i*77
-   if(y+77<=65||y>=bottom)return
+  const h=Math.min(77,Math.floor((bottom-65)/6))
+  viewport(65,bottom,items.length*h,top=>items.forEach((m,i)=>{
+   const y=top+i*h
+   if(y+h<=65||y>=bottom)return
    const sender=m.from===account?m.to:m.from
    if(m.unread)dot(10,y+16,5,'#198cf6')
-   label(display(sender)||'(No Recipient)',21,y+16,17,ink,700,213)
+   label(m.senderName||display(sender)||'(No Recipient)',21,y+16,17,ink,700,213)
    txt(stamp(m.time),305,y+16,13,blue,400,'right',68)
    label((m.answered?'↩ ':'')+subject(m),21,y+37,15,ink,500,266)
    const preview=m.body.replace(/\s+/g,' ')
-   label(preview.slice(0,37)+(preview.length>37?'…':''),21,y+58,14,gray,400,271)
-   txt('›',305,y+40,23,'#a3abb4');box(0,y+76,320,1,'#ccd3db')
+   label(preview.slice(0,37)+(preview.length>37?'…':''),21,y+56,14,gray,400,271)
+   txt('›',305,y+40,23,'#a3abb4');box(0,y+h-1,320,1,'#ccd3db')
    const start=Math.max(y,65)
-   target(0,start,320,Math.min(y+77,bottom)-start,()=>read(m))
+   target(0,start,320,Math.min(y+h,bottom)-start,()=>read(m))
   }))
  }
  function lines(m){
@@ -195,6 +210,6 @@ export function createMail({stored,contacts,save,edit,blur,bar,btn,red,row,wrap,
    btn(25,284,270,44,cancel?'Keep Writing':'Cancel',()=>show(cancel?'compose':'read'))
   }
  }
- return {messages,reset,draw,change,enter,swipe,composeTo(email){compose();change(email);select('subject')},
+ return {messages,addContact(){messages.unshift(welcome(contacts.length-1))},reset,draw,change,enter,swipe,composeTo(email){compose();change(email);select('subject')},
   get addressing(){return field==='to'},get unread(){return count('Inbox')},get returnKey(){return field==='body'?'return':'Next'}}
 }

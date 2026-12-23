@@ -60,7 +60,7 @@ function toggleQuiet(){
  }
  save()
 }
-function save(){try{localStorage[storageKey]=JSON.stringify({mail:mail.messages,customContacts:contacts.slice(defaults.length),city,alarm,ringtone,quiet,threads,unread,notes,pending,installed,board,reminders,dismissed,best,rounds,lastScore:deadline?data.lastScore:score})}catch{}}
+function save(){try{localStorage[storageKey]=JSON.stringify({mail:mail.messages,mailContactCount:contacts.length,customContacts:contacts.slice(defaults.length),city,alarm,ringtone,quiet,threads,unread,notes,pending,installed,board,reminders,dismissed,best,rounds,lastScore:deadline?data.lastScore:score})}catch{}}
 let app=-1,page=0,chat=-1,locked=false,sleep=false,shutdown=false,powerOff=false,silent=false,vol=10,muted=false,ac,refresh=true,targets=[],input='',focus=false,offset=0,limit=0,slider=0,banner='',expiry=0,alert=-1,animation=-Infinity,origin=[160,screenHeight/2],now=new Date(),last=0
 iconsReady.then(()=>{refresh=true})
 let month=new Date(),selected=month.getDate(),photo=-1,photos=[0,1,2,3,4,5],playing=false,track=0,beat=0,stopwatch=0,started=0,call=0,brightness=1,wifi=cellular==='E'||cellular==='3G',city=cities[data.city]?data.city:0,stock=0,calc='0',operand=0,op='',replace=false
@@ -817,7 +817,7 @@ function home(){
  }
 }
 const blue=['#92abca','#56769e','#48678f'],green=['#96ed82','#3caf31','#268421'],red=['#ff9696','#df2828','#aa0303']
-const mail=createMail({stored:data.mail,contacts,save,edit,blur,bar,btn,red,row,wrap,target,notify})
+const mail=createMail({stored:data.mail,contactCount:data.mailContactCount,contacts,save,edit,blur,bar,btn,red,row,wrap,target,notify})
 function btn(x,y,w,h,label,fn,colors=blue,size=15){
  if(flat){
   const color=colors===red?'#ff3b30':colors===green?'#34c759':'#007aff'
@@ -920,6 +920,7 @@ function finishContact(cancel=false){
  if(cancel)return
  const person={name,phone,email}
  contacts.push(person);names.push(name);threads.push([]);unread.push(0)
+ mail.addContact()
  save()
  if(app===12)open(16,contacts.length)
  else page=contacts.length
