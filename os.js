@@ -1,3 +1,4 @@
+import {createMail} from './mail'
 import {symbol} from './symbols'
 import {liquid,glass,rim,captureGlass,shadeGlass,glassTime,lightChanged} from './glass'
 import {groupApps,removeFromHome,loadHome,canRemove,reposition,startIndex,firstPage} from './homescreen'
@@ -27,7 +28,7 @@ let installed=year===2007?[]:(data.installed||[]).filter(id=>catalog.includes(id
 const board=loadHome(data.board,installed)
 const {grid,tray,removed,folders}=board
 const availableApps=()=>[...grid,...tray].flatMap(id=>folders[id]?.items??[id])
-const defaults=[...originalNames,'Sofia','Leo','Nina'].map((name,i)=>({name,phone:'(206) 555-010'+i}))
+const defaults=[...originalNames,'Sofia','Leo','Nina'].map((name,i)=>({name,phone:'(206) 555-010'+i,email:name.toLowerCase()+'@example.com'}))
 const contacts=[...defaults,...(data.customContacts||[])]
 const names=contacts.map(person=>person.name)
 const greetings=['Hey! How’s the new iPhone?','Want to take photos this weekend?','Pizza tonight?',
@@ -59,7 +60,7 @@ function toggleQuiet(){
  }
  save()
 }
-function save(){try{localStorage[storageKey]=JSON.stringify({customContacts:contacts.slice(defaults.length),city,alarm,ringtone,quiet,threads,unread,notes,pending,installed,board,reminders,dismissed,best,rounds,lastScore:deadline?data.lastScore:score})}catch{}}
+function save(){try{localStorage[storageKey]=JSON.stringify({mail:mail.messages,customContacts:contacts.slice(defaults.length),city,alarm,ringtone,quiet,threads,unread,notes,pending,installed,board,reminders,dismissed,best,rounds,lastScore:deadline?data.lastScore:score})}catch{}}
 let app=-1,page=0,chat=-1,locked=false,sleep=false,shutdown=false,powerOff=false,silent=false,vol=10,muted=false,ac,refresh=true,targets=[],input='',focus=false,offset=0,limit=0,slider=0,banner='',expiry=0,alert=-1,animation=-Infinity,origin=[160,screenHeight/2],now=new Date(),last=0
 iconsReady.then(()=>{refresh=true})
 let month=new Date(),selected=month.getDate(),photo=-1,photos=[0,1,2,3,4,5],playing=false,track=0,beat=0,stopwatch=0,started=0,call=0,brightness=1,wifi=cellular==='E'||cellular==='3G',city=cities[data.city]?data.city:0,stock=0,calc='0',operand=0,op='',replace=false
@@ -146,9 +147,10 @@ function send(){
 // the iPad keyboard when Safari restores focus after a canvas tap.
 function blur(){focus=false;refresh=true}
 function edit(v=''){
- input=v;caps=!input;numeric=false;focus=true;refresh=true
+ input=v;caps=!input&&!(app===13&&mail.addressing);numeric=false;focus=true;refresh=true
 }
 function changeText(v){
+ if(app===13){input=mail.change(v);refresh=true;return}
  if(contactDraft){
   input=v.replace(/[\r\n]/g,'').slice(0,field===3?100:40)
   contactDraft[field]=input;refresh=true;return
@@ -170,6 +172,7 @@ export function mapZoom(point,amount){
  return point.id==='screen'&&mapsActive()&&maps.scale(point.x,point.y,amount)
 }
 function submit(){
+ if(app===13){input=mail.enter();return}
  if(contactDraft){
   if(field===fields.length-1)finishContact()
   else selectField(field+1)
@@ -212,6 +215,7 @@ function open(i,p=0){
  if(folders[i]){p=i;i=21;folderPage=0}
  if(removed.includes(i)){notify('Restore '+apps[i]+' in the App Store');return}
  if(app===10){drawing=false;sketch=null}
+ if(i===13)mail.reset()
  if(app===6)maps.cancel()
  stopPreview()
  const transition=!reduceMotion&&!locked&&!center&&!controls&&((app<0)!==(i<0))
@@ -335,6 +339,7 @@ export function swipe(start,end,done){
  if(done){if(slider>165){if(shutdown){powerOff=sleep=true;shutdown=playing=torchOn=false}else{locked=false;if(!flat)sound('vUnlock',()=>tone(820,.12))}}slider=0}
  }else if(!locked&&!shutdown){
  const dx=(end.x??start.prevX??start.x)-start.x
+ if(app===13){mail.swipe(start,end);refresh=true;return}
  if(listLimit&&start.y>=65&&end.y!==undefined){
   listOffset=Math.max(0,Math.min(listLimit,listOffset+(start.listY??start.y)-end.y))
   start.listY=end.y;refresh=true;return
@@ -667,6 +672,7 @@ function tile(i,x,y){
  }
  const badgeX=x+25.5+28.5*pixelScale
  const overdue=i===26?reminders.filter(r=>!r.done&&r.due&&r.due<=Date.now()).length:0
+ if(i===13&&mail.unread){dot(badgeX,y+4,12,'white');dot(badgeX,y+4,10,'red');txt(mail.unread,badgeX,y+5,13)}
  if(overdue){dot(badgeX,y+4,12,'white');dot(badgeX,y+4,10,'red');txt(overdue,badgeX,y+5,13)}
  if(!i&&unread.some(Boolean)){dot(badgeX,y+4,12,'white');dot(badgeX,y+4,10,'red');txt(unread.reduce((a,b)=>a+b),badgeX,y+5,13)}
  if(editing){
@@ -811,6 +817,7 @@ function home(){
  }
 }
 const blue=['#92abca','#56769e','#48678f'],green=['#96ed82','#3caf31','#268421'],red=['#ff9696','#df2828','#aa0303']
+const mail=createMail({stored:data.mail,contacts,save,edit,blur,bar,btn,red,row,wrap,target,notify})
 function btn(x,y,w,h,label,fn,colors=blue,size=15){
  if(flat){
   const color=colors===red?'#ff3b30':colors===green?'#34c759':'#007aff'
@@ -890,8 +897,12 @@ function keyboard(){
  key(3,378,39,'⇧',()=>caps=!caps,caps)
  key(278,378,39,'⌫',erase,false)
  key(3,431,72,numeric?'ABC':'123',()=>numeric=!numeric,false)
- key(81,431,155,'space',()=>append(' '))
- key(242,431,75,contactDraft?(field===fields.length-1?'Done':'Next'):app===0?'Send':app===6||app===42?'Search':app===14?'Go':app===10?'return':app===26||app===21?'Done':'Ask',submit,false)
+ if(app===13&&mail.addressing){
+  key(81,431,47,'@',()=>append('@'))
+  key(134,431,43,'.',()=>append('.'))
+  key(183,431,53,'.com',()=>append('.com'))
+ }else key(81,431,155,'space',()=>append(' '))
+ key(242,431,75,app===13?mail.returnKey:contactDraft?(field===fields.length-1?'Done':'Next'):app===0?'Send':app===6||app===42?'Search':app===14?'Go':app===10?'return':app===26||app===21?'Done':'Ask',submit,false)
 }
 // Keep stable contact indices for existing threads, notifications and pending replies.
 let contactDraft=null,field=0,listOffset=0,listLimit=0
@@ -1703,10 +1714,7 @@ function other(){
   row(360,'Notifications','Do Not Disturb schedule',()=>page=1)
  }
  break
- case 13:
- bar(page?'Mail':'Inbox',page?'Inbox':null,()=>page=0)
- if(!page)originalNames.forEach((n,j)=>row(65+j*65,n,threads[j][0].body,()=>page=j+1))
- else{box(0,65,320,415+extra,'white');txt('From: '+names[page-1],16,95,18,'#234',600,'left');txt(threads[page-1][0].body,16,160,16,'#333',400,'left',283);btn(70,400,180,43,'Reply by text',()=>{let i=page-1;open(0);conversation(i)})}break
+ case 13:mail.draw(focus);break
  case 14:safari();break
  }
 }
@@ -2397,7 +2405,8 @@ function extraApp(){
   const y=four?242:183
   box(0,y,320,58,'white')
   txt('Email',15,y+19,16,'#151515',600,'left')
-  txt(contacts[j].email,15,y+42,14,'#506582',400,'left',286)
+  txt(contacts[j].email,15,y+42,14,'#175caa',400,'left',286)
+  if(!removed.includes(13))target(0,y,320,58,()=>{open(13);mail.composeTo(contacts[j].email)})
  }
  if(four)row(183,'FaceTime','Simulated video call',()=>{open(12,2);input=names[j];call=Date.now()})
  }break

@@ -4,6 +4,10 @@ Keep media.js and wallpapers.js beside index.html and open index.html directly, 
 
 Alarms are simulated and require the tab to stay active. Interact with the page after loading to enable audio. The simulated silent switch allows alarms, while the page mute button silences everything.
 
+### Mail
+
+Mail is simulated. Compose, reply or forward from a local account. Tap + in the To field to pick a contact with an email address. Send saves a copy in Sent without sending anything over the network. Drafts save automatically on this device in the browser. Open Mailboxes to find Inbox, Drafts, Sent and Trash. Messages in Trash can be restored or permanently deleted.
+
 ### Colors, Weather and Spotlight
 
 Choose a swatch under the model name to change the finish without closing the current app. Each model remembers its own color. Available finishes follow [Apple’s model guide](https://support.apple.com/en-us/108044). Rendered shades approximate the originals.
