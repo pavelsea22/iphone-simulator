@@ -1343,6 +1343,89 @@ function quietSettings(){
  txt('arrive silently in Notification Center.',160,flat?407:357,15,'#41516b')
 }
 const quotes=[['AAPL','122.04','+1.15'],['GOOG','522.70','−2.61'],['YHOO','27.13','+0.19']]
+const bookmarks=[
+ {title:'iPhone',body:'A phone, a widescreen iPod, and an internet communicator. Introduced in 2007.'},
+ {title:'Seattle',body:'Explore the waterfront, Pike Place Market and the ferries of Puget Sound.'},
+ {title:'Music',body:'Open '+apps[15]+' to listen to three original instrumental loops.'},
+ {title:'Fun',match:/\bfun\b/i,subtitle:'Seattle adventures for age 7',activities:[
+  ['Ferry detective','On the waterfront, spot a ferry, a gull and a boat smaller than the ferry.'],
+  ['Build a tiny Seattle','Build downtown with blocks. Can you make the Space Needle the tallest?'],
+  ['Rainy-day safari','Find a leaf holding a raindrop and a puddle reflecting the sky.']
+ ]},
+ {title:"Misha's Camp",match:/\b(misha|camp)\b/i,subtitle:'Your summer at Pinecone Lake, Misha!',activities:[
+  ['Morning • Map the woods','Join the Otter Crew. Draw a trail from your tent to the secret treehouse.'],
+  ['Afternoon • Boat race','Build a twig raft. Give it a name and race it across the splash pool.'],
+  ['Evening • Campfire tales','Earn a story badge! What did the otter find inside the moon?']
+ ]}
+]
+function visitBookmark(title){
+ blur();input=title;page=1
+}
+function adventurePage(entry){
+ const camp=entry.title==="Misha's Camp"
+ const ink=camp?'#164b40':'#133e67',paper=camp?'#fff8e6':'#f2faff'
+ const height=Math.min(154,116+extra*.28)
+ box(0,110,320,370+extra,paper)
+ c.save();c.translate(0,110)
+ box(0,0,320,height,grad(0,height,camp?'#ffbe78':'#83d5f0','#ffefd1'))
+ dot(268,30,17,'#fff7c4')
+ txt(entry.title,16,27,26,ink,800,'left',221)
+ txt(entry.subtitle,17,46,14,ink,600,'left',250)
+ c.translate(0,height-104)
+ path('M0 85L52 68 88 80 135 65 173 77 237 50 320 83V104H0Z',camp?'#80987a':'#78a7be')
+ path('M211 61L237 50 270 63 240 58 234 62 228 58Z','#fff9e9')
+ box(0,84,320,20,camp?'#5ba5a2':'#268db0')
+ for(let j=0;j<17;j++)box(j*47%310,87+j*7%16,10+j%5,1,'#ffffff80')
+ if(camp){
+  path('M0 77Q56 74 132 89T320 81V104H0Z',ink)
+  for(const x of [10,31,127,266,293,314]){
+   c.save();c.translate(x,94);c.scale(1,x%2?.9:.62)
+   path('M0 -52L-11 -27H-6L-16 -10H-3V0H3V-10H16L6 -27H11Z',ink)
+   c.restore()
+  }
+  path('M43 97L69 63H91L115 97Z','#e57c32')
+  path('M43 97L69 63 91 97Z','#ffcf56')
+  path('M58 97L69 76 78 97Z',ink)
+ }else{
+  c.save();c.translate(0,10);c.scale(1,.88)
+  path('M32 86L46 58 41 52H55L50 58 64 86H59L48 65 37 86ZM34 52L48 47 62 52ZM47 49V37H49V49Z',ink)
+  c.restore()
+  for(let j=0;j<10;j++)box(71+12*j,84-(j*7%19+4),11,j*7%19+4,ink)
+  path('M195 87H300L290 96H205Z',ink)
+  box(205,77,85,10,'white');box(218,71,59,6,'white')
+  for(let j=0;j<10;j++)box(209+j*8,80,5,4,ink)
+  box(244,65,8,7,'#ec6248')
+ }
+ c.restore()
+ const top=110+height,step=Math.min(94,70+(extra-height+116)/3)
+ entry.activities.forEach(([title,body],j)=>{
+  const y=top+j*step
+  if(j)box(16,y,288,1,ink+'30')
+  txt(title,16,y+16,16,ink,700,'left',288)
+  wrap(body,286,14).forEach((line,k)=>txt(line,16,y+36+k*16,14,'#273d46',400,'left',288))
+ })
+ const next=camp?'Fun':"Misha's Camp",y=top+3*step
+ box(0,y,320,44,ink)
+ txt(camp?'Explore Seattle with Fun  ›':"Visit Misha's Camp  ›",160,y+22,15)
+ target(0,y,320,44,()=>visitBookmark(next))
+}
+function safari(){
+ bar('Safari',page?'Back':null,()=>{blur();page=0;input=''},'Go',submit)
+ box(6,70,308,32,'white',15)
+ txt((input||'Search local pages')+(focus?'|':''),16,87,16,'#345',400,'left',280)
+ target(0,65,320,43,()=>edit(input))
+ if(!page){
+  bookmarks.forEach(({title},j)=>row(111+j*59,title,'Offline bookmark',()=>visitBookmark(title)))
+  return
+ }
+ const entry=bookmarks.find(b=>b.match?.test(input))||
+  bookmarks.find(b=>input.toLowerCase().includes(b.title.toLowerCase()))
+ if(entry?.activities)return adventurePage(entry)
+ box(0,110,320,370+extra,'white')
+ txt(input,160,145,28,'#333')
+ landscape(bookmarks.indexOf(entry)+1,179,174)
+ wrap(entry?.body||"No matching offline page. Try iPhone, Seattle, Music, Fun or Misha's Camp.",273).forEach((s,j)=>txt(s,20,380+j*22,16,'#222',400,'left'))
+}
 function other(){
  switch(app){
  case 4:case 28:
@@ -1404,11 +1487,7 @@ function other(){
  bar(page?'Mail':'Inbox',page?'Inbox':null,()=>page=0)
  if(!page)names.forEach((n,j)=>row(65+j*65,n,threads[j][0].body,()=>page=j+1))
  else{box(0,65,320,415+extra,'white');txt('From: '+names[page-1],16,95,18,'#234',600,'left');txt(threads[page-1][0].body,16,160,16,'#333',400,'left',283);btn(70,400,180,43,'Reply by text',()=>{let i=page-1;open(0);conversation(i)})}break
- case 14:
- bar('Safari',page?'Back':null,()=>{page=0;input=''},'Go',()=>{blur();page=1})
- box(6,70,308,32,'white',15);txt((input||'Search local pages')+(focus?'|':''),16,87,16,'#345',400,'left',280);target(0,65,320,43,()=>edit(input))
- if(!page)['iPhone','Seattle','Music'].forEach((s,j)=>row(111+j*59,s,'Offline bookmark',()=>{input=s;page=1}))
- else{box(0,110,320,370+extra,'white');let i=['iphone','seattle','music'].findIndex(s=>input.toLowerCase().includes(s));txt(input,160,145,28,'#333');landscape(i+1,179,174);wrap(['A phone, a widescreen iPod, and an internet communicator. Introduced in 2007.','Explore the waterfront, Pike Place Market and the ferries of Puget Sound.','Open '+apps[15]+' to listen to three original instrumental loops.'][i]||'No matching offline page. Try iPhone, Seattle or Music.',273).forEach((s,j)=>txt(s,20,380+j*22,16,'#222',400,'left'))}
+ case 14:safari();break
  }
 }
 let download=null,heading=0,roll=5,degrees=20,memoStart=0,memoDuration=0,playStart=0
