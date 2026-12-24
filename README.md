@@ -28,9 +28,13 @@ The iPhone 7, 8 and SE use the Home button. On iPhone X and later Face ID models
 
 The selector includes iPhone 11 Pro and Pro Max, iPhone 12 through 16 and their mini, Pro and Pro Max variants where available, both later SE models, iPhone 16e, the iPhone 17 family, iPhone 18 Pro and Pro Max, and iPhone Duo. The standard iPhone 18 is a concept based on the iPhone 17 chassis. The newer models share simulated apps and use original gradient wallpapers. Tap Weather or Calendar widgets to open the app. From iPhone 14 onward, tap Search to find an app. Tap an active Dynamic Island to return to Music.
 
-On iPhone 15 Pro and the 16, 17 and 18 families, the Action button toggles silent mode. On the 16, 17 and 18 families (excluding e models) and Duo, press Camera Control on the lower right edge while unlocked to open Camera, then press again to take a simulated photo.
+On iPhone 15 Pro and the 16, 17 and 18 families, the Action button toggles silent mode. On the 16, 17 and 18 families (excluding e models) and Duo, press Camera Control on the lower right edge while unlocked to open Camera, then press again to trigger the shutter.
 
-The device shells use [iPhone 7](https://support.apple.com/en-gb/111943), [iPhone 8](https://support.apple.com/en-us/111976), [iPhone X](https://support.apple.com/en-bn/111864) and [iPhone 11](https://support.apple.com/en-mide/111865) specifications. The apps and camera views are local simulations. There is no biometric authentication.
+- **Camera** starts with a simulated scene. Tap **Use Camera** to request camera access on HTTPS or localhost. **Camera Off**, leaving Camera, locking the phone or hiding the page releases the stream. Camera never requests microphone access. Photos and silent videos (up to one minute in supported browsers) stay in memory for this session. The simulator keeps the latest 20 captures. Lens, focus and flash effects approximate the phone hardware.
+- **Calculator** accepts keyboard input. Swipe the display to delete a digit. For scientific keys, tap the display on iPhone OS 2 through iOS 17 or the lower-left mode key on newer versions. Tap the clock on iOS 18 and later to revisit calculations.
+- **Stocks** uses simulated prices and charts. Tap a price change to cycle through percentage, market cap and amount. Drag across a chart to inspect prices. Tap ⓘ or Edit to choose from the offline watchlist catalog.
+
+The device shells use [iPhone 7](https://support.apple.com/en-gb/111943), [iPhone 8](https://support.apple.com/en-us/111976), [iPhone X](https://support.apple.com/en-bn/111864) and [iPhone 11](https://support.apple.com/en-mide/111865) specifications. The apps simulate iOS locally. There is no biometric authentication.
 
 ### Media sources
 

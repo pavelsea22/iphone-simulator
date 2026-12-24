@@ -23,7 +23,7 @@ global.document={
   let ratio=1
   const stack=[]
   return new Proxy({canvas:this,
-   scale(x,y){ratio*=x/y},save(){stack.push(ratio)},restore(){ratio=stack.pop()??1},
+   getTransform:()=>({a:1,d:1,e:0,f:0}),scale(x,y){ratio*=x/y},save(){stack.push(ratio)},restore(){ratio=stack.pop()??1},
    drawImage:(img,x,y,w,h)=>{
     if(img?.height===22)blurSamples.push(img.width)
     if(img?.height===347&&w===320&&h===693)shadePositions.push(y)
@@ -56,7 +56,7 @@ function home(){sim.hardware('home');draw();assert(texts.includes('iPod')||texts
 function launch(i){tap(39+i%4*80,i<12?58+Math.floor(i/4)*84:425);assert(!texts.includes('Calculator')||i===9)}
 global.Image=class{set src(url){assert(url.startsWith("https://tile.openstreetmap.org/"));this.onload()}}
 for(let i=0;i<16;i++){launch(i);home()}
-launch(9);tap(39,300);tap(260,350);tap(117,300);tap(260,433);assert(texts.includes('9'));home()
+launch(9);tap(39,320);tap(260,320);tap(117,320);tap(260,433);assert(texts.includes('9'));pressKey('=');draw();assert(texts.includes('14'));home()
 assert.doesNotMatch(fs.readFileSync('shell.html','utf8'),/<(?:textarea|input)\b|contenteditable/i)
 launch(10);tap(277,41);has('return');tap(177,344);pressKey('i');pressKey('Enter');pressKey('A');draw();has('Hi');has('A|');tap(277,41);home()
 launch(14);tap(125,85);has('space');tap(48,344);typeText('eattle');tap(270,450);has('Seattle');home()
@@ -702,7 +702,56 @@ assert.match(say('When?'),/tomorrow at 4 pm/)
 assert.match(say('Do you remember my name?'),/Casey/)
 say('Cancel it')
 assert.doesNotMatch(say('Remind me'),/coffee|Maple Park/i)
+async function verifyApps(){
+ boot('iPhone 3GS')
+ tap(280,228);has('mc')
+ for(const [keys,expected] of [['200+10%=','220'],['=','240'],['2+3*4=','14'],['7++2=','9'],['3/0=','Error'],['1.2.3','1.23']]){
+  typeText(keys);draw();has(expected)
+ }
+ sim.swipe({x:220,y:61},{x:40,y:61},true);draw();has('1.2')
+ tap(115,134);pressKey('Escape');tap(275,134);has('1.2')
+ tap(87,60);has('sin');home()
+ tap(120,139);has('Apple Inc.');tap(55,80);has('Google')
+ sim.swipe({x:42,y:236},{x:183,y:236},true);draw();has('Open')
+ sim.swipe({x:183,y:236},{x:42,y:236},true);draw();has('1d')
+ tap(25,340);has('Google')
+ tap(264,80);has('-0.50%')
+ tap(295,466);has('Watchlist');tap(55,81);typeText('nvda');draw();has('NVDA')
+ tap(291,126);tap(275,42);home()
+ boot('iPhone 3GS');tap(120,139)
+ sim.swipe({x:55,y:193},{x:55,y:60},true);draw();has('NVDA');home()
+ const create=document.createElement
+ let stopped=0,requests=0,resolve
+ const track={addEventListener:noop,stop(){stopped++}}
+ const media={getTracks:()=>[track],getVideoTracks:()=>[track]}
+ document.createElement=tag=>tag==='video'?{videoWidth:800,videoHeight:600,pause:noop,play:async()=>{}}:create(tag)
+ Object.defineProperty(global,'navigator',{configurable:true,value:{mediaDevices:{getUserMedia:async opts=>{
+  requests++;assert.equal(opts.audio,false);return media
+ }}}})
+ tap(280,58);has('Use Camera');assert.equal(requests,0)
+ tap(50,23);await Promise.resolve();await Promise.resolve();draw();has('Camera Off')
+ assert.equal(requests,1)
+ tap(160,454);has('Saved to Camera Roll');tap(25,450);has('7 of 7');assert.equal(stopped,1);home()
+ navigator.mediaDevices.getUserMedia=()=>new Promise(r=>resolve=r)
+ tap(280,58);tap(50,23);home();resolve(media);await Promise.resolve();assert.equal(stopped,2)
+ navigator.mediaDevices.getUserMedia=async()=>{throw Error('Denied')}
+ tap(280,58);tap(50,23);await Promise.resolve();draw();has('Use Camera')
+ tap(160,454);has('Saved to Camera Roll');home()
+ document.createElement=create
+ boot('iPhone 17')
+ tap(270,225);has('PHOTO')
+ sim.swipe({x:57,y:190},{x:205,y:191},true);draw()
+ tap(160,555);has('Video recording unavailable')
+ boot('iPhone 17')
+ tap(160,552);typeText('calculator');draw();tap(68,147)
+ typeText('45*2=');draw();has('90');has('45×2')
+ tap(30,48);has('History');has('90')
+ boot('iPhone 17')
+ tap(160,552);typeText('stocks');draw();tap(68,147);has('Demo data')
+ tap(66,137);has('Mkt Cap');tap(42,48);has('Edit')
+}
 async function verify(){
+ await verifyApps()
  const counts=[1,2,2,2,2,2,5,3,6,4,2,6,4,4,3,6,6,4,4,6,6,5,5,3,6,4,4,5,4,4,5,4,4,2,5,3,3,3,3,4,4,2]
  for(const [i,[model]] of sim.models.entries()){
   boot(model)

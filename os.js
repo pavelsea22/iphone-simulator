@@ -1,3 +1,6 @@
+import {createCamera} from './camera'
+import {createCalculator} from './calculator'
+import {createStocks,quotes} from './stocks'
 import {createMail} from './mail'
 import {symbol} from './symbols'
 import {liquid,glass,rim,captureGlass,shadeGlass,glassTime,lightChanged} from './glass'
@@ -60,10 +63,10 @@ function toggleQuiet(){
  }
  save()
 }
-function save(){try{localStorage[storageKey]=JSON.stringify({mail:mail.messages,mailContactCount:contacts.length,customContacts:contacts.slice(defaults.length),city,alarm,ringtone,quiet,threads,unread,notes,pending,installed,board,reminders,dismissed,best,rounds,lastScore:deadline?data.lastScore:score})}catch{}}
+function save(){try{localStorage[storageKey]=JSON.stringify({watchlist:stocks.list,mail:mail.messages,mailContactCount:contacts.length,customContacts:contacts.slice(defaults.length),city,alarm,ringtone,quiet,threads,unread,notes,pending,installed,board,reminders,dismissed,best,rounds,lastScore:deadline?data.lastScore:score})}catch{}}
 let app=-1,page=0,chat=-1,locked=false,sleep=false,shutdown=false,powerOff=false,silent=false,vol=10,muted=false,ac,refresh=true,targets=[],input='',focus=false,offset=0,limit=0,slider=0,banner='',expiry=0,alert=-1,animation=-Infinity,origin=[160,screenHeight/2],now=new Date(),last=0
 iconsReady.then(()=>{refresh=true})
-let month=new Date(),selected=month.getDate(),photo=-1,photos=[0,1,2,3,4,5],playing=false,track=0,beat=0,stopwatch=0,started=0,call=0,brightness=1,wifi=cellular==='E'||cellular==='3G',city=cities[data.city]?data.city:0,stock=0,calc='0',operand=0,op='',replace=false
+let month=new Date(),selected=month.getDate(),photo=-1,photos=[0,1,2,3,4,5],playing=false,track=0,beat=0,stopwatch=0,started=0,call=0,brightness=1,wifi=cellular==='E'||cellular==='3G',city=cities[data.city]?data.city:0
 let background
 if(panel)background=deviceWallpaper()
 else if(typeof Image!=='undefined'&&globalThis.iphoneMedia){
@@ -172,6 +175,7 @@ export function mapZoom(point,amount){
  return point.id==='screen'&&mapsActive()&&maps.scale(point.x,point.y,amount)
 }
 function submit(){
+ if(app===5){blur();return}
  if(app===13){input=mail.enter();return}
  if(contactDraft){
   if(field===fields.length-1)finishContact()
@@ -191,6 +195,9 @@ function submit(){
  else if(app===10)changeText(input+'\n')
 }
 export function typing(e){
+ if(app===9&&!focus&&!ringing&&!sleep&&!locked&&!shutdown&&!controls&&!center&&calc.key(e)){
+  e.preventDefault();refresh=true;return true
+ }
  if(!focus||ringing||sleep||locked||shutdown)return false
  if(e.key==='Escape')blur()
  else if(e.key==='Enter')submit()
@@ -230,7 +237,9 @@ function open(i,p=0){
  if(app===siriId)stopVoice()
  if(app===27&&deadline){deadline=0;score=data.lastScore||0}
  if(i===26)reminderPage=0
- if(i===3){lensZoom=1;torchOn=false}
+ if(app===3||app===2)camera.stop()
+ if(i===3){camera.reset();torchOn=false}
+ if(i===5)stocks.reset()
  if(i===siriId){question='';siriAnswer='What can I help you with?';tone(740,.16);tone(988,.2,.12)}
 
  stopEditing()
@@ -242,13 +251,15 @@ export function hardware(id,long=false){
  refresh=true
  if(ringing&&['home','power'].includes(id)){endRing(ringing.alarm&&id==='power');return}
  if(controls&&id==='home'){controls=false;return}
+ if(id==='power'&&(app===3||app===2))camera.stop()
+ if(app===3&&ios5&&(id==='up'||id==='down')&&!locked&&!sleep&&!shutdown&&!controls&&!center){camera.capture();return}
  if(id==='power'&&app===6)maps.cancel()
  if(id==='power'){stopPreview();controls=false;animation=-Infinity;pageShift=velocity=0;settleTime=-Infinity}
  if(powerOff){if(id==='power'){powerOff=sleep=false;locked=true;tone(600)}return}
  if(id==='capture'&&capture){
   if(shutdown||ringing||locked||sleep)return
   center=controls=false
-  if(app===3)takePhoto()
+  if(app===3)camera.capture()
   else open(3)
   return
  }
@@ -271,6 +282,9 @@ export function hardware(id,long=false){
  if(ringing)playRing();else tone(750)
 }
 function target(x,y,w,h,fn,tileId){targets.push({x,y,w,h,fn,tileId})}
+function pointTarget(x,y,w,h,fn){
+ targets.push({x,y,w,h,fn,point:true})
+}
 function at(x,y){return targets.findLast(b=>x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h)}
 export function hold(x,y){
  if(mapsActive()&&!at(x,y))return maps.drop(x,y)
@@ -281,7 +295,7 @@ export function hold(x,y){
 export function action(x,y){
  if(sleep){if(notch&&!powerOff){sleep=false;refresh=true}return}
  const b=at(x,y)
- if(b){b.fn();refresh=true;return}
+ if(b){if(b.point)b.fn(x,y);else b.fn();refresh=true;return}
  if(editing){stopEditing();refresh=true;return}
  if(mapsActive()&&maps.canPan(y))maps.tap(x,y)
  if(focus)blur()
@@ -339,6 +353,9 @@ export function swipe(start,end,done){
  if(done){if(slider>165){if(shutdown){powerOff=sleep=true;shutdown=playing=torchOn=false}else{locked=false;if(!flat)sound('vUnlock',()=>tone(820,.12))}}slider=0}
  }else if(!locked&&!shutdown){
  const dx=(end.x??start.prevX??start.x)-start.x
+ if(app===3){camera.swipe(start,end,done);refresh=true;return}
+ if(app===5){stocks.swipe(start,end,done);refresh=true;return}
+ if(app===9){calc.swipe(start,end,done);refresh=true;return}
  if(app===13){mail.swipe(start,end);refresh=true;return}
  if(listLimit&&start.y>=65&&end.y!==undefined){
   listOffset=Math.max(0,Math.min(listLimit,listOffset+(start.listY??start.y)-end.y))
@@ -369,7 +386,7 @@ export function swipe(start,end,done){
   }
  }else if(done&&Math.abs(dx)>45){
   const k=-Math.sign(dx)
-  if(app===2&&photo>=0)photo=(photo+k+photos.length)%photos.length
+  if(app===2&&photo>=0){camera.stop();photo=(photo+k+photos.length)%photos.length}
   if(app===7)changeCity(k)
   if(app===42&&year===2009&&dx<0)open(-1)
  }
@@ -391,7 +408,7 @@ function volumeHUD(){
 function time(d=now){return d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})}
 function status(overlay=false){
  if(notch){
-  const light=locked||app<0||overlay||iosMajor>=16&&(app===42||app===3)||app===siriId||app===7||app===9||iosMajor<16&&app===8&&page===1
+  const light=locked||app<0||overlay||iosMajor>=16&&app===42||app===siriId||app===7||app===3||app===5||app===9||iosMajor<16&&app===8&&page===1
   const ink=light?'white':'#111'
   if(!light)box(0,-topInset,320,38,liquid?'#f2f2f7':'#f8f8f8')
   if(overlay&&center)txt(airplane?'':'AT&T',41,3,11)
@@ -408,7 +425,7 @@ function status(overlay=false){
   if(dnd())txt('☾',68,2,12,ink)
   return
  }
- if(flat)return status8(locked?'':time(),locked||app<0||center||app===siriId||app===7||app===9,wifi,dnd(),playing,airplane,mobileData)
+ if(flat)return status8(locked?'':time(),locked||app<0||center||app===siriId||app===7||app===3||app===5||app===9,wifi,dnd(),playing,airplane,mobileData)
  box(0,0,320,20,app<0||locked?'#000':grad(0,20,'#333','#000'))
  for(let j=0;j<5;j++)box(4+j*3.6,15-j*2.5,2.6,2+j*2.5,'white')
  txt('AT&T',42,11,12)
@@ -1070,7 +1087,7 @@ function modernGallery(){
  const start=Math.max(0,photos.length-20)
  function thumbnail(index,x,y,size){
   c.save();box(x,y,size,size,'#222',collections?14:0);c.clip()
-  c.translate(x,y);c.scale(size/320,size/320);landscape(photos[index],0,320);c.restore()
+  camera.render(photos[index],x,y,size,size);c.restore()
   target(x,y,size,size,()=>photo=index)
  }
  if(collections){
@@ -1088,76 +1105,18 @@ function gallery(){
  if(iosMajor>=16&&photo<0)return modernGallery()
  if(photo<0){bar('Camera Roll');photos.slice(-20).forEach((p,j)=>{
  let x=4+j%4*79,y=70+Math.floor(j/4)*79
- c.save();c.translate(x,y);c.scale(.23,.184);landscape(p,0,400);c.restore()
- target(x,y,75,75,()=>photo=photos.slice(-20)[j])
- })}else{landscape(photos[photo],65,415+extra);bar((photo+1)+' of '+photos.length,'Photos',()=>photo=-1,'Next',()=>photo=(photo+1)%photos.length)}
-}
-function takePhoto(){
- photos.push(photos.length);sound('photoShutter',()=>tone(100));notify('Saved to Camera Roll')
-}
-const tele=gen>=17?8:gen===11?2:gen===12?(model.endsWith('Max')?2.5:2):gen===16||model==='iPhone 15 Pro Max'?5:3
-const lenses=single?[1,2]:pro?(gen>=17?[.5,1,2,4,tele]:gen>=14?[.5,1,2,tele]:[.5,1,tele]):gen>=15?[.5,1,2]:[.5,1]
-let lensZoom=1
-function cameraApp(){
- if(recent){
-  const h=screenHeight-168
-  box(0,20,320,bodyHeight,'#070708')
-  c.save();box(0,57,320,h,'black');c.clip()
-  const z=lensZoom*(eleven&&notch&&!single?2:1)
-  c.translate(160,57+h/2);c.scale(z,z);c.translate(-160,-h/2)
-  landscape(photos.length,0,h);c.restore()
-  if(panel&&notch){
-   lenses.forEach((zoom,j)=>{
-    const x=160+(j-(lenses.length-1)/2)*39
-    dot(x,27+h,zoom===lensZoom?17:14,'#111b')
-    txt(zoom+(zoom===lensZoom?'×':''),x,27+h,11,zoom===lensZoom?'#ffda35':'white')
-    target(x-19,h+6,38,42,()=>lensZoom=zoom)
-   })
-  }else if(notch){
-   dot(160,27+h,17,'#111a');txt(lensZoom+'×',160,27+h,12,'#ffda35')
-   target(134,h+3,52,46,()=>lensZoom=lensZoom===1?(eleven?.5:2):1)
-  }
-  if(liquid){
-   glass(121,h+63,78,28,14,'#ffffff26')
-   glass(160-20*lenses.length,h+6,40*lenses.length,42,21,'#ffffff0a')
-  }
-  txt('PHOTO',160,h+77,11,'#ffcc10')
-  const y=screenHeight-46
-  dot(160,y,30,'white');dot(160,y,27,'#111');dot(160,y,24,'white')
-  target(125,y-35,70,70,takePhoto)
-  c.save();c.translate(19,y-20);c.scale(.7,.7);icon(2,0,0,now);c.restore()
-  target(10,y-30,60,60,()=>open(2));return
+ camera.render(p,x,y,74,74)
+ target(x,y,75,75,()=>photo=Math.max(0,photos.length-20)+j)
+ })}else{
+  camera.render(photos[photo],0,65,320,415+extra,true)
+  bar((photo+1)+' of '+photos.length,'Photos',()=>{camera.stop();photo=-1},'Next',()=>{camera.stop();photo=(photo+1)%photos.length})
  }
- landscape(photos.length,20,400+extra);box(0,420+extra,320,60,grad(420+extra,60,'#bbb','#666'))
- btn(10,430+extra,70,40,'Photos',()=>open(2));btn(112,426+extra,96,48,'◉',()=>{photos.push(photos.length);sound(flat?'photoShutter':'vPhotoShutter',()=>tone(100,.16,0,'sawtooth'));notify('Saved to Camera Roll')},blue,30)
 }
-function calculator(){
- if(flat){box(0,20,320,120,'black');txt(calc,303,91,57,'white',200,'right',290)}
- else{box(0,20,320,bodyHeight,'#202022');box(9,29,302,80,grad(29,80,'#919682','#e9edd5'),6);txt(calc,300,73,53,'black',400,'right',280)}
- function press(a){
- tone(600,.03)
- let n=Number(calc)
- if(a==='C'){op='';calc='0';replace=false}
- else if(a==='±')calc=String(-n)
- else if(a==='%')calc=String(n/100)
- else if(/[0-9.]/.test(a)){
- if(replace||calc==='Error')calc='0'
- replace=false
- if(a==='.'&&calc.includes('.'))return
- if(calc.length<11)calc=(calc==='0'&&a!=='.'?'':calc)+a
- }else{
- if(op&&!replace){n=({'+':operand+n,'−':operand-n,'×':operand*n,'÷':operand/n})[op];calc=Number.isFinite(n)?String(+n.toPrecision(10)):'Error'}
- operand=n;op=a==='='?'':a;replace=true
- }
- }
- ;['C','±','%','÷','7','8','9','×','4','5','6','−','1','2','3','+','0','','.','='].forEach((a,j)=>{
- if(flat&&a){
-  const x=j%4*80,y=139+Math.floor(j/4)*86,w=a==='0'?160:80
-  box(x,y,w-1,85,j%4===3?'#ff9500':j<3?'#c6c7ca':'#dbdcdf')
-  txt(a,x+w/2,y+43,29,j%4===3?'white':'#111',300);target(x,y,w,86,()=>press(a))
- }else if(a)btn(8+j%4*77,119+Math.floor(j/4)*(71+extra/5),a==='0'?149:72,65+extra/5,a,()=>press(a),j%4===3?['#ffcb76','#f88b00','#cd6200']:j<3?red:['#999','#595959','#333'],30)
- })
-}
+const camera=createCamera({target,pointTarget,notify,refresh:()=>refresh=true,photos,landscape,
+ view:()=>{open(2);photo=photos.length-1},
+ shutter:()=>sound(flat?'photoShutter':'vPhotoShutter',()=>tone(100))})
+const calc=createCalculator(target)
+const stocks=createStocks({target,pointTarget,save,edit,blur,data})
 let sketch,drawing=false
 export function startStroke(p){
  if(app!==10||!drawing||sleep||locked||shutdown||controls||center||ringing)return
@@ -1470,7 +1429,7 @@ function quietSettings(){
  txt('While locked, messages and reminders',160,flat?387:337,15,'#41516b')
  txt('arrive silently in Notification Center.',160,flat?407:357,15,'#41516b')
 }
-const quotes=[['AAPL','122.04','+1.15'],['GOOG','522.70','−2.61'],['YHOO','27.13','+0.19']]
+
 const bookmarks=[
  {title:'iPhone',body:'A phone, a widescreen iPod, and an internet communicator. Introduced in 2007.'},
  {title:'Seattle',body:'Explore the waterfront, Pike Place Market and the ferries of Puget Sound.'},
@@ -1664,11 +1623,7 @@ function videos(){
 function other(){
  switch(app){
  case 4:case 28:videos();break
- case 5:
- bar('Stocks');quotes.forEach(([s,price,change],i)=>row(65+i*55,s,price+'   '+change,()=>stock=i,55))
- box(0,230,320,250+extra,grad(230,250+extra,'#244b7a','#001024'));txt(['Apple','Google','Yahoo!'][stock]+' · '+year+' demo',160,258)
- for(let j=0;j<9;j++)box(0,288+j*21,320,1,'#fff3')
- let p='M0 412';for(let x=0;x<=320;x+=4)p+='L'+x+' '+(407+Math.sin(x*.08+stock)*21+Math.cos(x*41)*10-x*(.26-stock*.14));line(p,'#8bd9ff',2);break
+ case 5:stocks.draw(input,focus);break
  case 6:maps.draw(input,focus);break
  case 7:weatherApp();break
  case 11:
@@ -1871,7 +1826,7 @@ function classicWidgets(){
   txt(price,x+146,stocksY+27,17,'white',600,'right')
   txt('NASDAQ',x+14,stocksY+46,11,'#ddd',500,'left')
   txt('▲ '+change.slice(1),x+146,stocksY+46,13,'#8de693',600,'right')
-  target(x,stocksY,160,widgetHeight,()=>{stock=i;open(5)})
+  target(x,stocksY,160,widgetHeight,()=>{open(5);stocks.select(i)})
  }
 }
 function notificationCenter(offset=0){
@@ -2592,7 +2547,7 @@ export function draw(drag,rotation){
  for(let p of pending)if(p.due<=t)receive(p)
  if(volumeUntil&&t>=volumeUntil){volumeUntil=0;refresh=true}
  if(banner&&t>expiry){banner='';refresh=true}
- if(!refresh&&a===1&&t-last<(editing||download||memoStart||playStart||app===8&&started||(app===4||app===28)&&page||deadline?50:1000))return
+ if(!refresh&&a===1&&t-last<(camera.active||editing||download||memoStart||playStart||app===8&&started||(app===4||app===28)&&page||deadline?50:1000))return
  last=t;refresh=a<1;targets=[];now=new Date()
  const pulling=ios5&&drag?.id==='screen'&&drag.moved&&drag.lastY!==undefined&&!locked&&!shutdown
  const height=pulling?Math.max(0,Math.min(bodyHeight,(center?bodyHeight:0)+drag.lastY-drag.y)):0
@@ -2616,7 +2571,7 @@ export function draw(drag,rotation){
  box(0,20,320,bodyHeight,flat?'#efeff4':'#c8d1dc')
  listLimit=0
  if(app>=16)extraApp()
- else [messages,calendar,gallery,cameraApp,other,other,other,other,clock,calculator,noteApp,other,dial,other,other,player][app]()
+ else [messages,calendar,gallery,camera.draw,other,other,other,other,clock,calc.draw,noteApp,other,dial,other,other,player][app]()
  if(focus){
   const top=screenHeight-216
   targets=targets.filter(t=>t.y<top)
@@ -2624,7 +2579,7 @@ export function draw(drag,rotation){
  }
  c.restore()
  }
- status()
+ if(app!==3||flat||locked||shutdown)status()
  if(pulling){
   c.save();c.beginPath()
   if(iosMajor>=16)c.rect(0,-topInset,320,fullHeight+sheetOffset)
