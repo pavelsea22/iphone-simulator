@@ -1,0 +1,32 @@
+name: Refresh stock prices
+on:
+  schedule:
+    # Cover US regular trading hours in both standard and daylight time.
+    - cron: '7,22,37,52 13-21 * * 1-5'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['scripts/quotes.py', '.github/workflows/quotes.yml']
+
+permissions:
+  contents: write
+concurrency: market-data
+jobs:
+  refresh:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch prices and publish changed data separately from the site
+        run: |
+          git fetch --depth=1 origin market-data
+          cp scripts/quotes.py "$RUNNER_TEMP/quotes.py"
+          git switch --detach FETCH_HEAD
+          python3 "$RUNNER_TEMP/quotes.py"
+          git add quotes.json
+          git diff --cached --quiet && exit 0
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Update regular-session prices and chart history'
+          git push origin HEAD:refs/heads/market-data
