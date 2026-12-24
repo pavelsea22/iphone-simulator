@@ -281,7 +281,7 @@ boot('iPhone 4');shade();assert(!texts.includes('AAPL'))
 for(const model of ['iPhone 4S','iPhone 5']){
  boot(model)
  for(const [x,y,label] of [[4,27,'Open-Meteo'],[315,95,'Open-Meteo'],[4,103,'Stocks'],[315,171,'Stocks']]){
-  shade();has('AAPL');has('YHOO');assert(!texts.includes('Notification Center'))
+  shade();has('AAPL');has('TSLA');assert(!texts.includes('Notification Center'))
   tap(x,y);assert(texts.some(t=>t.startsWith(label)),model+' widget at '+y)
   home()
  }
@@ -702,7 +702,29 @@ assert.match(say('When?'),/tomorrow at 4 pm/)
 assert.match(say('Do you remember my name?'),/Casey/)
 say('Cancel it')
 assert.doesNotMatch(say('Remind me'),/coffee|Maple Park/i)
+async function verifyPrices(){
+ const original=global.fetch
+ const {AAPL:q}=JSON.parse(fs.readFileSync('quotes.json','utf8'))
+ const price=(q.price+1).toFixed(2)
+ q.price=Number(price);q.time+=60
+ q.intra.push([q.time,q.price]);q.daily[q.daily.length-1]=[q.time,q.price]
+ let requests=0
+ global.fetch=async url=>{
+  assert(url.endsWith('/market-data/quotes.json'))
+  requests++
+  return {ok:true,json:async()=>({AAPL:q})}
+ }
+ boot('iPhone 3GS');tap(120,139)
+ await new Promise(setImmediate);draw();has(price);assert.equal(requests,1)
+ assert(texts.some(t=>t.endsWith(' ET')))
+ global.fetch=async()=>{throw Error('offline')}
+ boot('iPhone 3GS');tap(120,139)
+ await new Promise(setImmediate);draw();has(price)
+ delete localStorage['stockQuotes-v1']
+ global.fetch=original
+}
 async function verifyApps(){
+ await verifyPrices()
  boot('iPhone 3GS')
  tap(280,228);has('mc')
  for(const [keys,expected] of [['200+10%=','220'],['=','240'],['2+3*4=','14'],['7++2=','9'],['3/0=','Error'],['1.2.3','1.23']]){
@@ -715,7 +737,7 @@ async function verifyApps(){
  sim.swipe({x:42,y:236},{x:183,y:236},true);draw();has('Open')
  sim.swipe({x:183,y:236},{x:42,y:236},true);draw();has('1d')
  tap(25,340);has('Google')
- tap(264,80);has('-0.50%')
+ tap(264,80);assert(texts.some(t=>/^[+-][0-9.]+%$/.test(t)))
  tap(295,466);has('Watchlist');tap(55,81);typeText('nvda');draw();has('NVDA')
  tap(291,126);tap(275,42);home()
  boot('iPhone 3GS');tap(120,139)
@@ -747,8 +769,8 @@ async function verifyApps(){
  typeText('45*2=');draw();has('90');has('45×2')
  tap(30,48);has('History');has('90')
  boot('iPhone 17')
- tap(160,552);typeText('stocks');draw();tap(68,147);has('Demo data')
- tap(66,137);has('Mkt Cap');tap(42,48);has('Edit')
+ tap(160,552);typeText('stocks');draw();tap(68,147);assert(texts.some(t=>t.endsWith(' ET')))
+ tap(66,137);has('Prev Close');tap(42,48);has('Edit')
 }
 async function verify(){
  await verifyApps()

@@ -2,44 +2,25 @@ import {c,box,grad,txt,line,dot} from './display'
 import {year,iosMajor,screenHeight as H,notch} from './models'
 import {liquid,glass} from './glass'
 
-// Offline sample prices, independent of any actual trading session.
-export const quotes=[
- ['AAPL','122.04','+1.15','Apple Inc.', '1.86T'],
- ['GOOG','522.70','−2.61','Google', '355B'],
- ['YHOO','27.13','+0.19','Yahoo!', '27B'],
- ['MSFT','42.65','+0.69','Microsoft','351B'],
- ['AMZN','315.08','−4.50','Amazon.com','146B'],
- ['INTC','32.87','−0.17','Intel','161B'],
- ['DIS','98.28','+1.04','Walt Disney','163B'],
- ['NVDA','117.03','+2.36','NVIDIA','2.86T'],
- ['ADBE','310.20','−1.90','Adobe','137B'],
- ['SBUX','76.98','+0.86','Starbucks','88B']
-]
+import {quotes,quote,refreshMarket,history,stamp,axis} from './market'
 const classic=year<2013,modern=iosMajor>=12
 const ranges=classic?['1d','1w','1m','3m','6m','1y','2y']:['1D','1W','1M','3M','6M','1Y','2Y','5Y']
-const available=quotes.map((_,i)=>i).filter(i=>i!==2||year<2017)
+const available=quotes.map((_,i)=>i)
 const green=classic?'#44942a':'#21c568',red=classic?'#cf2820':'#ff454e'
 const color=i=>quotes[i][2][0]==='+'?green:red
 const change=i=>Number(quotes[i][2].replace('−','-'))
 const percent=i=>(change(i)>0?'+':'')+(100*change(i)/(+quotes[i][1]-change(i))).toFixed(2)+'%'
-function series(i,r){
- let seed=91+i*474+r*211,price=+quotes[i][1],values=[price]
- for(let n=1;n<=72;n++){
-  seed=seed*16807%2147483647
-  values.unshift(values[0]+price*(seed/2147483647-.5)*.008*(1+r))
- }
- const diff=price-change(i)-values[0]
- return values.map((v,j)=>v+(r===0?diff*(1-j/72):0))
-}
-export function createStocks({target,pointTarget,save,edit,blur,data}){
+export function createStocks({refresh,target,pointTarget,save,edit,blur,data}){
  let list=available.slice(0,6)
  if(Array.isArray(data.watchlist)&&data.watchlist.length&&data.watchlist.every(i=>available.includes(i)))list=data.watchlist
  let page=1,panelTop=0,editTop=0,canReorder=false
  let stock=list[0],range=0,unit=0,detail=false,managing=false,offset=0,cursor=null,chartTop=0,chartEnd=0,limit=0
  function select(i){stock=i;cursor=null;detail=modern;managing=false;offset=0;blur()}
  function graph(i,x,y,w,h,mini=false){
-  const points=series(i,mini?0:range),min=Math.min(...points),max=Math.max(...points)
-  const X=j=>x+j*w/72,Y=j=>y+h-(points[j]-min)/(max-min)*h
+  const samples=history(i,mini?0:range)
+  const points=samples.map(p=>p[1]),min=Math.min(...points),max=Math.max(...points)
+  const last=points.length-1
+  const X=j=>x+j*w/last,Y=j=>max===min?y+h/2:y+h-(points[j]-min)/(max-min)*h
   const ink=classic?'white':modern?color(i):'#64c8ff'
   if(!mini){
    chartTop=y;chartEnd=y+h
@@ -55,7 +36,7 @@ export function createStocks({target,pointTarget,save,edit,blur,data}){
   c.lineTo(x+w,y+h);c.lineTo(x,y+h);c.closePath()
   c.fillStyle=grad(y,h,classic?'#bccfff66':ink+'55','#ffffff00');c.fill()
   if(mini)return
-  if(classic)for(let j=0;j<72;j++)box(X(j),y+h+15,1.5,-(2+Math.abs(points[j+1]-points[j])/(max-min)*30),'#ffffffaf')
+  if(cursor!==null)cursor=Math.min(last,cursor)
   if(cursor!==null){
    const a=X(cursor),b=Y(cursor)
    box(a,y,1,h,'#ffcb32');dot(a,b,4,'#ffcb32')
@@ -64,7 +45,7 @@ export function createStocks({target,pointTarget,save,edit,blur,data}){
   }
   pointTarget(x,y,w,h,px=>cursor=cursor===null?index(px):null)
  }
- function index(x){return Math.min(72,Math.max(0,Math.round((x-8)*72/259)))}
+ function index(x){const last=history(stock,range).length-1;return Math.min(last,Math.max(0,Math.round((x-8)*last/259)))}
  function badge(i,y){
   const q=quotes[i],ink=color(i)
   box(234,y-12,79,24,classic?grad(y-12,24,ink===red?'#fe7974':'#91d36b',ink,ink):ink,5)
@@ -99,6 +80,7 @@ export function createStocks({target,pointTarget,save,edit,blur,data}){
   if(!matches.length)txt('No results',160,top+98,17,'#999')
  }
  function draw(input,focus){
+  refreshMarket(refresh)
   box(0,20,320,H-20,'#000')
   if(managing)return editor(input,focus)
   const top=modern?113:20,row=modern?67:classic?40:47
@@ -107,10 +89,10 @@ export function createStocks({target,pointTarget,save,edit,blur,data}){
   if(!detail){
    if(modern){
     txt('Stocks',14,54,30,'white',700,'left')
-    txt(new Date().toLocaleDateString('en-US',{month:'long',day:'numeric'}),14,84,24,'#919198',700,'left')
+    txt(new Date().toLocaleDateString('en-US',{month:'long',day:'numeric'}),14,84,24,'#919198',700,'left',152)
     if(liquid)glass(246,39,62,32,16,'#fff2')
     txt('Edit',277,55,16,'#53aaff');target(233,30,87,54,manage)
-    txt('Demo data',304,92,12,'#999',400,'right')
+    txt(stamp(list.reduce((a,b)=>quote(a).time<quote(b).time?a:b)),306,91,11,'#bbb',400,'right',130)
    }
    list.slice(offset,offset+count).forEach((i,j)=>{
     const y=top+j*row,q=quotes[i],mid=y+row/2
@@ -130,7 +112,7 @@ export function createStocks({target,pointTarget,save,edit,blur,data}){
   const q=quotes[stock],y=modern?150:top+row*count
   if(modern){
    txt('‹ Stocks',42,48,16,'#54aeff');target(0,21,96,51,()=>detail=false)
-   txt('Demo data',305,48,12,'#999',500,'right')
+   txt(stamp(stock),305,48,12,'#999',500,'right')
    txt(q[0],13,87,27,'white',700,'left');txt(q[3],305,87,15,'#aaa',400,'right',173)
    txt(q[1],13,124,29,'white',600,'left');badge(stock,124)
   }else{
@@ -140,7 +122,7 @@ export function createStocks({target,pointTarget,save,edit,blur,data}){
   panelTop=y
   if(!modern){
    box(0,H-28,320,28,classic?grad(H-28,28,'#354876','#101932'):'#151515')
-   txt('Stocks • Demo',160,H-14,12,'#ccd0de')
+   txt('Stocks • '+stamp(stock),164,H-14,12,'#ccd0de',500,'center',206)
    txt('ⓘ',297,H-14,19);target(265,H-34,55,34,manage)
    if(year>=2009){
     for(let j=0;j<3;j++){
@@ -148,19 +130,19 @@ export function createStocks({target,pointTarget,save,edit,blur,data}){
      target(18+j*14,H-27,14,27,()=>page=j)
     }
     if(page!==1){
-     const values=series(stock,0)
+     const values=quote(stock)
      if(page===0){
-      const stats=[['Open',values[0].toFixed(2)],['High',Math.max(...values).toFixed(2)],['Low',Math.min(...values).toFixed(2)],['Mkt Cap',q[4]],['Change',q[2]],['Change %',percent(stock)]]
+      const stats=[['Open',values.open.toFixed(2)],['High',values.high.toFixed(2)],['Low',values.low.toFixed(2)],['Prev Close',q[4]],['Change',q[2]],['Change %',percent(stock)]]
       stats.forEach(([name,v],i)=>{
        const x=i%2*160,b=y+61+42*Math.floor(i/2)
        txt(name,x+9,b,13,'#ccd5ed',500,'left');txt(v,x+151,b,15,'white',600,'right')
        box(x+8,b+20,145,1,'#fff3')
       })
      }else{
-      txt('Market news  •  Simulation',160,y+48,14,'#ccc')
-      txt(q[0]+(change(stock)>0?' gains ':' falls ')+percent(stock).replace(/^[+-]/,''),13,y+87,19,'white',600,'left')
-      txt('Shares opened at $'+values[0].toFixed(2)+' and traded',13,y+119,15,'white',400,'left')
-      txt('between $'+Math.min(...values).toFixed(2)+' and $'+Math.max(...values).toFixed(2)+'.',13,y+141,15,'white',400,'left')
+      txt('Market summary  •  USD',160,y+48,14,'#ccc')
+      txt(q[0]+(change(stock)===0?' unchanged ':change(stock)>0?' gains ':' falls ')+percent(stock).replace(/^[+-]/,''),13,y+87,19,'white',600,'left')
+      txt('Shares opened at $'+values.open.toFixed(2)+' and traded',13,y+119,15,'white',400,'left')
+      txt('between $'+values.low.toFixed(2)+' and $'+values.high.toFixed(2)+'.',13,y+141,15,'white',400,'left')
      }
      return
     }
@@ -175,11 +157,11 @@ export function createStocks({target,pointTarget,save,edit,blur,data}){
   })
   const end=modern?H-188:H-60
   graph(stock,8,ty+31,259,end-ty-31)
-  const labels=[['9:30','12:30','4:00'],['Mon','Wed','Fri']][range]||['Start','', 'Today']
+  const labels=axis(history(stock,range),range)
   labels.forEach((s,j)=>txt(s,24+112*j,end+(classic?24:13),10,'#aaa'))
   if(modern){
-   const values=series(stock,range)
-   ;[['Open',values[0]],['High',Math.max(...values)],['Low',Math.min(...values)],['Mkt Cap',q[4]]].forEach(([s,v],j)=>{
+   const values=quote(stock)
+   ;[['Open',values.open],['High',values.high],['Low',values.low],['Prev Close',q[4]]].forEach(([s,v],j)=>{
     const y=end+49+j*33
     box(12,y-16,296,.6,'#444');txt(s,13,y,15,'#aaa',400,'left')
     txt(typeof v==='number'?v.toFixed(2):v,306,y,16,'white',500,'right')

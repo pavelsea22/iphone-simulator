@@ -1,6 +1,7 @@
 import {createCamera} from './camera'
 import {createCalculator} from './calculator'
-import {createStocks,quotes} from './stocks'
+import {createStocks} from './stocks'
+import {quotes,refreshMarket,stamp} from './market'
 import {createMail} from './mail'
 import {symbol} from './symbols'
 import {liquid,glass,rim,captureGlass,shadeGlass,glassTime,lightChanged} from './glass'
@@ -1116,7 +1117,7 @@ const camera=createCamera({target,pointTarget,notify,refresh:()=>refresh=true,ph
  view:()=>{open(2);photo=photos.length-1},
  shutter:()=>sound(flat?'photoShutter':'vPhotoShutter',()=>tone(100))})
 const calc=createCalculator(target)
-const stocks=createStocks({target,pointTarget,save,edit,blur,data})
+const stocks=createStocks({refresh:()=>refresh=true,target,pointTarget,save,edit,blur,data})
 let sketch,drawing=false
 export function startStroke(p){
  if(app!==10||!drawing||sleep||locked||shutdown||controls||center||ringing)return
@@ -1805,6 +1806,7 @@ function checkAlerts(t){
 // iOS 5 and 6 use matching recessed widgets directly below the status bar.
 const widgetHeight=70,weatherY=26,stocksY=weatherY+widgetHeight+6
 function classicWidgets(){
+ refreshMarket(()=>refresh=true)
  for(const y of [weatherY,stocksY]){
   box(0,y+1,320,widgetHeight,'#ffffff52',5)
   box(0,y,320,widgetHeight,grad(y,widgetHeight,'#10141cca','#222732d9','#151921db'),5)
@@ -1824,8 +1826,8 @@ function classicWidgets(){
   const [ticker,price,change]=quotes[i],x=j*160
   txt(ticker,x+14,stocksY+27,17,'white',700,'left')
   txt(price,x+146,stocksY+27,17,'white',600,'right')
-  txt('NASDAQ',x+14,stocksY+46,11,'#ddd',500,'left')
-  txt('▲ '+change.slice(1),x+146,stocksY+46,13,'#8de693',600,'right')
+  txt(stamp(i,true),x+14,stocksY+46,11,'#ddd',500,'left')
+  txt((change[0]==='+'?'▲ ':'▼ ')+change.slice(1),x+146,stocksY+46,13,change[0]==='+'?'#8de693':'#ff8888',600,'right')
   target(x,stocksY,160,widgetHeight,()=>{open(5);stocks.select(i)})
  }
 }
