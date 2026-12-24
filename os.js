@@ -1,3 +1,4 @@
+import {createUnlock} from './unlock'
 import {createCamera} from './camera'
 import {createCalculator} from './calculator'
 import {createStocks} from './stocks'
@@ -248,6 +249,10 @@ function open(i,p=0){
  contactDraft=null;listOffset=listLimit=0
  blur();app=i;page=p;chat=-1;photo=-1;input='';offset=0;call=0;refresh=true
 }
+const unlock=createUnlock({
+ complete(){locked=false;if(!flat)sound('vUnlock',()=>tone(820,.12))},
+ camera(){locked=false;open(3)}
+})
 export function hardware(id,long=false){
  refresh=true
  if(ringing&&['home','power'].includes(id)){endRing(ringing.alarm&&id==='power');return}
@@ -270,6 +275,7 @@ export function hardware(id,long=false){
  if(id==='power'){center=false;stopVoice()}
  if(id==='home'&&editing){stopEditing();return}
  if(id==='power'){stopEditing();blur()}
+ if(id==='power'||id==='home')unlock.reset()
  if(id==='power'&&long){shutdown=true;sleep=false;slider=0;return}
  if(id==='power'||id==='home'){
  blur();banner='';slider=0
@@ -304,7 +310,7 @@ export function action(x,y){
 export function swipe(start,end,done){
  if(ringing||sleep||deleting!==null)return
  if(editing&&moveIcon(start,end,done))return
- if(app===21&&!focus&&done&&Math.abs(end.x-start.x)>45){
+ if(!locked&&!shutdown&&app===21&&!focus&&done&&Math.abs(end.x-start.x)>45){
   folderPage=Math.max(0,Math.min(Math.ceil(folders[page].items.length/folderSize)-1,folderPage+Math.sign(start.x-end.x)))
   refresh=true;return
  }
@@ -349,9 +355,12 @@ export function swipe(start,end,done){
   return
  }
  if(recent&&locked&&!shutdown)return
- if((flat&&locked&&!shutdown)||(locked||shutdown)&&start.y>(shutdown?10:386+extra)&&start.x<95){
- slider=Math.max(0,Math.min(212,(end.x??start.prevX??start.x)-start.x));if(end.x)start.prevX=end.x
- if(done){if(slider>165){if(shutdown){powerOff=sleep=true;shutdown=playing=torchOn=false}else{locked=false;if(!flat)sound('vUnlock',()=>tone(820,.12))}}slider=0}
+ if(locked&&!shutdown){unlock.drag(start,end,done);refresh=true;return}
+ if(shutdown&&start.y>10&&start.x<95){
+  slider=Math.max(0,Math.min(212,(end.x??start.prevX??start.x)-start.x))
+  if(end.x!==undefined)start.prevX=end.x
+  if(done){if(slider>165){powerOff=sleep=true;shutdown=playing=torchOn=false}slider=0}
+  refresh=true
  }else if(!locked&&!shutdown){
  const dx=(end.x??start.prevX??start.x)-start.x
  if(app===3){camera.swipe(start,end,done);refresh=true;return}
@@ -2439,27 +2448,24 @@ function lockFace(){
  if(locked)txt('Swipe up to open',160,screenHeight-9,11)
  else target(0,screenHeight-12,320,39,()=>center=false)
 }
-function lock(){
- if(flat&&!shutdown){
-  if(!paintWall())wallpaper()
-  box(0,-topInset,320,fullHeight,'#0002')
-  c.save();c.translate(slider,0)
-  if(iosMajor>=16){lockFace();c.restore();return}
-  txt(time().split(' ')[0],160,97,69,'white',200)
-  txt(now.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'}),160,146,17,'white',400)
-  if(recent)txt(notch?'Swipe up to open':'Press home to open',160,screenHeight-36,15,'white',500)
-  else txt('›  slide to unlock',160,504,20,'white',300)
-  c.restore();if(!recent)box(143,555,34,4,'#fff9',2);return
+function lockClock(){
+ txt(time().split(' ')[0],160,flat?97:61,flat?69:61,'white',flat?200:300)
+ txt(now.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'}),160,flat?146:102,17,'white',400)
+}
+function lock(frame){
+ if(shutdown){
+  btn(30,400,260,53,'Cancel',()=>shutdown=false)
+  box(0,21,320,96,grad(21,96,'#555b','#111d'));box(17,42,286,54,'#101010',13)
+  txt('slide to power off',189,69,21,'#ccc',400)
+  btn(20+slider,44,68,50,'➜',()=>{},red,30)
+  return
  }
- if(!shutdown){
- if(!paintWall())landscape(3,20,bodyHeight)
- box(0,20,320,102,'#0006');txt(time().split(' ')[0],160,61,60,'white',300)
- txt(now.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'}),160,102,17)
- }else btn(30,400,260,53,'Cancel',()=>shutdown=false)
- let y=shutdown?21:384+extra
- box(0,y,320,96,grad(y,96,'#555b','#111d'));box(17,y+21,286,54,'#101010',13)
- txt(shutdown?'slide to power off':'slide to unlock',189,y+48,21,'#ccc',400)
- btn(20+slider,y+23,68,50,'➜',()=>{},shutdown?red:['#fff','#bbb','#999'],30)
+ if(!paintWall()){if(flat)wallpaper();else landscape(3,20,bodyHeight)}
+ if(flat)box(0,-topInset,320,fullHeight,'#0002')
+ if(!recent)return unlock.draw(lockClock,frame)
+ if(iosMajor>=16){c.save();lockFace();c.restore();return}
+ lockClock()
+ txt(notch?'Swipe up to open':'Press home to open',160,screenHeight-36,15,'white',500)
 }
 // The open Duo keeps a launcher beside the active app. Copy it before
 // painting the main display so both panes use the same saved app layout.
@@ -2549,15 +2555,22 @@ export function draw(drag,rotation){
  for(let p of pending)if(p.due<=t)receive(p)
  if(volumeUntil&&t>=volumeUntil){volumeUntil=0;refresh=true}
  if(banner&&t>expiry){banner='';refresh=true}
+ const reveal=unlock.progress(frame)
+ if(reveal<1||locked&&!sleep&&!shutdown&&!recent&&unlock.moving&&t-last>=32)refresh=true
  if(!refresh&&a===1&&t-last<(camera.active||editing||download||memoStart||playStart||app===8&&started||(app===4||app===28)&&page||deadline?50:1000))return
- last=t;refresh=a<1;targets=[];now=new Date()
+ last=t;refresh=a<1||reveal<1;targets=[];now=new Date()
  const pulling=ios5&&drag?.id==='screen'&&drag.moved&&drag.lastY!==undefined&&!locked&&!shutdown
  const height=pulling?Math.max(0,Math.min(bodyHeight,(center?bodyHeight:0)+drag.lastY-drag.y)):0
  const sheetOffset=iosMajor>=16?fullHeight*(height/bodyHeight-1):height-bodyHeight
  if(unfolded)drawLauncher(pulling?fullHeight+sheetOffset:center||controls?fullHeight:0)
  box(0,-topInset,320,fullHeight,'#040507')
  if(!sleep){
- if(locked||shutdown)lock()
+ if(reveal<1){
+  c.save()
+  const scale=1+.55*(1-reveal)**3
+  c.translate(160,screenHeight/2);c.scale(scale,scale);c.translate(-160,-screenHeight/2)
+ }
+ if(locked||shutdown)lock(frame)
  else if(app<0){
   home()
   if(a<1){
@@ -2580,6 +2593,14 @@ export function draw(drag,rotation){
   keyboard()
  }
  c.restore()
+ }
+ if(reveal<1){
+  c.restore()
+  c.save();c.globalAlpha=(1-reveal)**2
+  if(!paintWall()){if(flat)wallpaper();else landscape(3,20,bodyHeight)}
+  c.restore()
+  unlock.draw(lockClock,frame,reveal)
+  targets=[]
  }
  if(app!==3||flat||locked||shutdown)status()
  if(pulling){

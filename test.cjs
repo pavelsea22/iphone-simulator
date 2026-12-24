@@ -1,7 +1,7 @@
 const fs=require('fs'),cp=require('child_process'),assert=require('node:assert/strict')
 require('./media.js')
 require('./wallpapers.js')
-let blurSamples=[],shadePositions=[],glassCopies=0,images=[],paints=0,texts=[],elements={},noop=()=>{},clock=Date.now()
+let translations=[],blurSamples=[],shadePositions=[],glassCopies=0,images=[],paints=0,texts=[],elements={},noop=()=>{},clock=Date.now()
 Date.now=()=>clock
 const epoch=clock;global.performance={now:()=>clock-epoch}
 global.localStorage={}
@@ -23,7 +23,7 @@ global.document={
   let ratio=1
   const stack=[]
   return new Proxy({canvas:this,
-   getTransform:()=>({a:1,d:1,e:0,f:0}),scale(x,y){ratio*=x/y},save(){stack.push(ratio)},restore(){ratio=stack.pop()??1},
+   translate(x,y){if(y===407||y===495)translations.push([x,y])},getTransform:()=>({a:1,d:1,e:0,f:0}),scale(x,y){ratio*=x/y},save(){stack.push(ratio)},restore(){ratio=stack.pop()??1},
    drawImage:(img,x,y,w,h)=>{
     if(img?.height===22)blurSamples.push(img.width)
     if(img?.height===347&&w===320&&h===693)shadePositions.push(y)
@@ -359,6 +359,28 @@ clock+=5000;draw();has('Reminder: check email')
 home();tap(280,310);tap(255,330);has('OFF');home()
 sim.hardware('home',true);enter('Remind me to call home in 5 seconds');home()
 sim.hardware('power');clock+=6000;draw();has('Reminder: call home');has('slide to unlock')
+// Dragging the lettering must not unlock a classic phone. Sample the
+// thumb transform mid-drag, during its return and after a full release.
+for(const model of ['iPhone 3G','iPhone 3GS','iPhone 4','iPhone 4S','iPhone 5']){
+ boot(model)
+ const y=model==='iPhone 5'?520:432
+ sim.hardware('power');draw();sim.hardware('home');draw();has('slide to unlock')
+ sim.swipe({x:105,y},{x:314,y},true);draw();has('slide to unlock')
+ const drag={x:42,y}
+ sim.swipe(drag,{x:153,y},false);clock+=40;sim.draw()
+ assert(translations.some(([x,ty])=>x===131&&ty===y-25))
+ translations=[]
+ sim.swipe(drag,{x:153,y},true);clock+=80;sim.draw()
+ assert(translations.some(([x,ty])=>x>20&&x<131&&ty===y-25))
+ translations=[];draw();has('slide to unlock')
+ assert(translations.some(([x,ty])=>x===20&&ty===y-25))
+ sim.swipe({x:42,y},{x:248,y},true)
+ clock+=100;texts=[];sim.draw();has('slide to unlock')
+ clock+=280;texts=[];sim.draw();assert(!texts.includes('slide to unlock'));has('Camera')
+}
+boot('iPhone 5')
+sim.hardware('power');draw();sim.hardware('home');draw()
+sim.swipe({x:285,y:522},{x:284,y:380},true);draw();has('Use Camera')
 boot('iPhone 6')
 assert.equal(elements.year.textContent,2014)
 const screenSize=sim.phone.children.find(o=>o.position.z===5.59).material.map.image
@@ -387,7 +409,7 @@ tap(120,52);has('Next Tip');tap(123,402);has('‹ Back');home()
 tap(197,52);has('Play music preview');home()
 tap(270,52);has('Compass');home();home()
 tap(47,51);tap(40,94);has('iMessage');home()
-sim.hardware('power');draw();sim.hardware('home');draw();has('›  slide to unlock')
+sim.hardware('power');draw();sim.hardware('home');draw();has('slide to unlock')
 sim.swipe({x:49,y:302},{x:271,y:302},true);draw();has('Health')
 tap(197,278);tap(255,150);tap(255,150);draw();home();has('Torch')
 home()
