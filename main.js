@@ -32,17 +32,28 @@ const silver=new T.MeshStandardMaterial({color:0xbfc0bf,roughness:.55}),black=ne
 scene.add(new T.HemisphereLight(0xffffff,0xcecfda,1.65))
 let light=new T.DirectionalLight(0xffffff,2.2);light.position.set(-5,8,9);scene.add(light)
 // Rounded perimeter lofts in millimeters
-function loft(profiles,mat){
- let pos=[],uv=[],index=[],N=100
+function loft(profiles,mat,smooth=false){
+ const steps=smooth?48:24,N=4*(steps+1)
+ let pos=[],uv=[],index=[],normals=[]
  profiles.forEach(([w,h,r,z],k)=>{
  for(let j=0;j<N;j++){
- let q=Math.floor(j/25),a=(q+j%25/24)*Math.PI/2
+ let q=Math.floor(j/(steps+1)),a=(q+j%(steps+1)/steps)*Math.PI/2
  let x=(q===0||q===3?1:-1)*(w/2-r)+r*Math.cos(a),y=(q<2?1:-1)*(h/2-r)+r*Math.sin(a)
  pos.push(x,y,z);uv.push(x/w+.5,y/h+.5)
+ if(smooth){
+  // Use the profile tangent, independent of the long triangles on each rail.
+  const [dw,dr,dz]=profiles[k][4]
+  const nx=Math.cos(a),ny=Math.sin(a)
+  const outward=(dw/2-dr)*(Math.abs(nx)+Math.abs(ny))+dr
+  const length=Math.hypot(dz,outward)
+  normals.push(nx*dz/length,ny*dz/length,-outward/length)
+ }
  if(k){let b=k*N+j,t=k*N+(j+1)%N;index.push(b-N,t-N,b,t-N,t,b)}
  }
  })
- let g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(index);g.computeVertexNormals()
+ let g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(index)
+ if(smooth)g.setAttribute('normal',new T.Float32BufferAttribute(normals,3))
+ else g.computeVertexNormals()
  return mesh(g,mat)
 }
 const [width,height,depth]=dimensions||[67,138.1,6.9]
@@ -235,11 +246,27 @@ const plastic=new T.MeshStandardMaterial({color:0x191a20,roughness:.17})
  }
 }
 if(!four){
-if(curved)loft([[49,103,6,back],[54,108,8,-6.2],[59,113,10,-4.8],[61,115,10.5,-2],[61,115,10.5,3.3]],plastic)
-else loft([[49,103,6,-5.8],[52,106,7,-5.6],[55,109,8,-5],[58,112,9,-3.7],[60,114,10,-2],[61,115,10.5,0],[61,115,10.5,3.3]],silver)
-silver.onBeforeCompile=s=>{s.vertexShader='varying float height;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nheight=position.y;');s.fragmentShader='varying float height;\n'+s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\nif(height < -35.)diffuseColor.rgb=vec3(.009,.010,.014);')}
-loft([[61,115,10.5,3.25],[61.1,115.1,10.55,3.52]],dark)
-loft([[61.1,115.1,10.55,3.52],[61.25,115.25,10.6,4],[61,115,10.5,4.7],[60.5,114.5,10.25,5.22],[59.6,113.6,9.8,5.65],[58.6,112.6,9.3,5.8],[57.2,111.2,8.6,5.72],[56.7,110.7,8.35,5.55]],chrome)
+ // Quarter ellipse tangent to the rear plate and to the vertical button strip.
+ // The plastic models sweep farther toward the front than the aluminum shell.
+ const shoulder=curved?.85:.15
+ const shell=Array.from({length:41},(_,j)=>{
+  const angle=j*Math.PI/80,u=Math.sin(angle),v=Math.cos(angle)
+  return [49+12*u,103+12*u,6+4.5*u,back+(shoulder-back)*(1-v),
+   [12*v,4.5*v,(shoulder-back)*u]]
+ })
+ shell.push([61,115,10.5,3.25,[0,0,1]])
+ loft(shell,curved?plastic:silver,true).name='rounded casing'
+ silver.onBeforeCompile=s=>{s.vertexShader='varying float height;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nheight=position.y;');s.fragmentShader='varying float height;\n'+s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\nif(height < -35.)diffuseColor.rgb=vec3(.009,.010,.014);')}
+ // Keep the polished lip continuous over its crown and back down to the glass.
+ const lip=new T.CubicBezierCurve(
+  new T.Vector2(30.55,3.52),new T.Vector2(30.99,5.03),
+  new T.Vector2(29.09,6.35),new T.Vector2(28.35,5.55))
+ const bezel=lip.getPoints(36).map(({x,y},j)=>{
+  const t=lip.getTangent(j/36)
+  return [2*x,2*x+54,x-20,y,[2*t.x,t.x,t.y]]
+ })
+ loft([[61,115,10.5,3.25,[0,0,1]],bezel[0]],dark,true)
+ loft(bezel,chrome,true).name='rounded bezel'
 }
 function cap(w,h,r,z,m,reverse=false){
  let s=new T.Shape();s.moveTo(w/2,h/2-r)
@@ -252,7 +279,7 @@ function material(ctx){
  let map=new T.CanvasTexture(ctx.canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=8
  return new T.MeshBasicMaterial({map,transparent:true})
 }
-if(!four)cap(49.05,103.05,6,back,curved?plastic:silver,true)
+if(!four)cap(49,103,6,back,curved?plastic:silver,true)
 let rear=surface(500,1040,2)
 rear.fillStyle='#191a1e';if(year===2007)rear.fillRect(0,870,500,180)
 rear.fillStyle=year===2007?'#393a3d':year===2008?'#87878a':'#c2c3c7';rear.textAlign='center'

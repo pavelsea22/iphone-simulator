@@ -76,6 +76,24 @@ function boot(model){
  texts=[]
  new Function('require','noop',script)(require,noop)
  sim=global.simulator
+ if(['iPhone','iPhone 3G','iPhone 3GS'].includes(model)){
+  for(const name of ['rounded casing','rounded bezel']){
+   const {position,normal}=sim.phone.getObjectByName(name).geometry.attributes
+   const stride=4*49
+   const at=(attr,i)=>new T.Vector3().fromBufferAttribute(attr,i)
+   for(let i=0;i<position.count;i++){
+    const n=at(normal,i)
+    assert(Math.abs(n.length()-1)<1e-5)
+    if(i>=stride)assert(n.dot(at(normal,i-stride))>.98,model+' '+name+' crease')
+    if(i%49===48)assert(n.distanceTo(at(normal,i%stride===stride-1?i-stride+1:i+1))<1e-5)
+   }
+   if(name==='rounded casing'){
+    assert.equal(at(normal,0).z,-1)
+    assert.equal(at(position,position.count-stride).x,30.5)
+    assert.equal(at(normal,position.count-stride).x,1)
+   }
+  }
+ }
  const panel=sim.phone.children.find(o=>o.position.z===5.59).material
  const {width,height}=panel.map.image
  const tall=['iPhone 5','iPhone 5c'].includes(model)
