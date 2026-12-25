@@ -812,7 +812,79 @@ async function verifyApps(){
  tap(160,552);typeText('stocks');draw();tap(68,147);assert(texts.some(t=>t.endsWith(' ET')))
  tap(66,137);has('Prev Close');tap(42,48);has('Edit')
 }
+async function verifyWallpapers(){
+ const oldStorage=global.localStorage;global.localStorage={}
+ const db=new Map(),flush=async()=>{await new Promise(setImmediate);draw()}
+ global.indexedDB={open(){
+  const request={result:{close:noop,transaction(){
+   const tx={objectStore:()=>({
+    get(key){
+     const r={result:structuredClone(db.get(key))}
+     queueMicrotask(()=>r.onsuccess());return r
+    },
+    put(value,key){db.set(key,structuredClone(value))},
+    delete(key){db.delete(key)}
+   })}
+   queueMicrotask(()=>queueMicrotask(()=>tx.oncomplete()));return tx
+  }}}
+  queueMicrotask(()=>request.onsuccess());return request
+ }}
+ for(const [model,x,y] of [['iPhone',280,232],['iPhone 3G',280,232],['iPhone 3GS',40,315]]){
+  boot(model);tap(x,y);has('Wallpaper');tap(78,320);has('Lock Screen')
+  assert(!texts.includes('Home Screen'))
+  tap(81,372);has('Camera Roll');tap(115,90);has('Move and Scale')
+  assert(sim.mapZoom({id:'screen',x:120,y:200},1));draw();has('200%')
+  sim.swipe({x:100,y:200},{x:170,y:225},true)
+  tap(278,42);await flush();has('Wallpaper set')
+  assert.equal(db.get(model+'/lock').scene,1)
+  assert(db.get(model+'/lock').x<.5);assert(!db.has(model+'/home'))
+ }
+ boot('iPhone 4');tap(118,312);tap(80,324);has('Home Screen')
+ tap(86,371);tap(32,100);tap(276,43);has('Set Both')
+ tap(158,430);await flush()
+ assert.equal(db.get('iPhone 4/home').scene,0);assert.equal(db.get('iPhone 4/lock').scene,0)
+ tap(86,371);tap(200,95);tap(276,43);tap(155,376);await flush()
+ assert.equal(db.get('iPhone 4/home').scene,2);assert.equal(db.get('iPhone 4/lock').scene,0)
+ tap(85,424);has('Restore Lock Screen');tap(152,327);await flush()
+ assert(!db.has('iPhone 4/lock'));assert.equal(db.get('iPhone 4/home').scene,2)
+ boot('iPhone 17');tap(270,470);tap(110,449);has('Choose a Photo')
+ tap(92,391);tap(116,93);tap(275,42);has('Set Home Screen');tap(32,42);has('Move and Scale')
+ tap(32,42);has('Camera Roll');assert(!db.has('iPhone 17/home'))
+ boot('iPhone 3GS');tap(197,56);tap(116,95);has('Use as Wallpaper')
+ tap(115,452);has('Move and Scale');tap(34,43);has('2 of 6')
+ await flush()
+ // Simulate a host photo selection and a fresh page load with saved blobs.
+ const nativeImage=global.Image,create=document.createElement
+ let picked=false
+ global.Image=class extends nativeImage{
+  set src(url){
+   if(!url.startsWith('blob:')){super.src=url;return}
+   this.name='local wallpaper';this.width=3456;this.height=2304
+  }
+  async decode(){}
+ }
+ document.createElement=tag=>{
+  if(tag==='input')return {files:[new Blob(['photo'])],click(){
+   picked=this.type==='file'&&this.accept==='image/*';this.onchange()
+  }}
+  const el=create(tag)
+  el.toBlob=(fn,type)=>fn(new Blob(['resized'],{type}))
+  return el
+ }
+ boot('iPhone 4');tap(118,312);tap(80,324);tap(101,313);await flush()
+ assert(picked);has('Move and Scale')
+ tap(276,43);tap(150,376);await flush()
+ assert.equal(db.get('iPhone 4/home').blob.type,'image/jpeg')
+ boot('iPhone 4');images=[];await flush();assert(images.includes('local wallpaper'))
+ sim.hardware('power');draw();images=[];sim.hardware('home');draw()
+ assert(!images.includes('local wallpaper'))
+ boot('iPhone 3GS');images=[];await flush();assert(!images.includes('local wallpaper'))
+ global.Image=nativeImage;document.createElement=create
+ delete global.indexedDB
+ global.localStorage=oldStorage
+}
 async function verify(){
+ await verifyWallpapers()
  await verifyApps()
  const counts=[1,2,2,2,2,2,5,3,6,4,2,6,4,4,3,6,6,4,4,6,6,5,5,3,6,4,4,5,4,4,5,4,4,2,5,3,3,3,3,4,4,2]
  for(const [i,[model]] of sim.models.entries()){

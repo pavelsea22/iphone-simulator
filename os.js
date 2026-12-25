@@ -1,3 +1,4 @@
+import {createWallpapers} from './wallpaperSettings'
 import {createUnlock} from './unlock'
 import {createCamera} from './camera'
 import {createCalculator} from './calculator'
@@ -77,7 +78,10 @@ else if(typeof Image!=='undefined'&&globalThis.iphoneMedia){
  const wallpaperID=seven?0:eleven?3:notch?2:1
  img.src='data:image/webp;base64,'+((recent&&globalThis.iphoneWallpapers?.[wallpaperID])||walls[flat?'stars':five?'ripples':four?'drops':'earth'])
 }
-function paintWall(){
+function paintWall(screen='home'){
+ return wallpapers.paint(screen)
+}
+function standardWall(){
  if(!background)return false
  const scale=Math.max(320/background.width,fullHeight/background.height)
  const w=background.width*scale,h=background.height*scale
@@ -174,6 +178,7 @@ function mapsActive(){
  return app===6&&!locked&&!shutdown&&!controls&&!center&&!ringing&&!sleep
 }
 export function mapZoom(point,amount){
+ if(point.id==='screen'&&app===11&&page===6&&!locked&&!sleep&&!shutdown&&!controls&&!center&&!ringing)return wallpapers.zoom(amount)
  return point.id==='screen'&&mapsActive()&&maps.scale(point.x,point.y,amount)
 }
 function submit(){
@@ -223,6 +228,7 @@ function settlePage(next){
 function open(i,p=0){
  if(folders[i]){p=i;i=21;folderPage=0}
  if(removed.includes(i)){notify('Restore '+apps[i]+' in the App Store');return}
+ if(app===11)wallpapers.reset()
  if(app===10){drawing=false;sketch=null}
  if(i===13)mail.reset()
  if(app===6)maps.cancel()
@@ -363,6 +369,7 @@ export function swipe(start,end,done){
   refresh=true
  }else if(!locked&&!shutdown){
  const dx=(end.x??start.prevX??start.x)-start.x
+ if(app===11&&page===6){wallpapers.drag(start,end);return}
  if(app===3){camera.swipe(start,end,done);refresh=true;return}
  if(app===5){stocks.swipe(start,end,done);refresh=true;return}
  if(app===9){calc.swipe(start,end,done);refresh=true;return}
@@ -1118,13 +1125,35 @@ function gallery(){
  camera.render(p,x,y,74,74)
  target(x,y,75,75,()=>photo=Math.max(0,photos.length-20)+j)
  })}else{
-  camera.render(photos[photo],0,65,320,415+extra,true)
+  const item=photos[photo]
+  camera.render(item,0,65,320,415+extra,true)
+  if(!item.clip){
+   box(0,screenHeight-54,320,54,'#0009')
+   btn(65,screenHeight-47,190,38,'Use as Wallpaper',()=>{
+    const index=photo
+    open(11,6);wallpaperPhoto=index;wallpapers.preview(item,'photos')
+   })
+  }
   bar((photo+1)+' of '+photos.length,'Photos',()=>{camera.stop();photo=-1},'Next',()=>{camera.stop();photo=(photo+1)%photos.length})
  }
 }
 const camera=createCamera({target,pointTarget,notify,refresh:()=>refresh=true,photos,landscape,
  view:()=>{open(2);photo=photos.length-1},
  shutter:()=>sound(flat?'photoShutter':'vPhotoShutter',()=>tone(100))})
+let wallpaperPhoto=-1
+const wallpapers=createWallpapers({bar,btn,row,photos,landscape,standard:standardWall,refresh:()=>refresh=true,
+ clock:()=>time().split(' ')[0],notify,
+ homePreview(){
+  grid.slice(0,12).forEach((id,j)=>homeIcon(id,18+j%4*76,40+Math.floor(j/4)*85))
+  box(0,screenHeight-85,320,85,'#ffffff50')
+  tray.forEach((id,j)=>homeIcon(id,dockX(j),screenHeight-74))
+ },
+ thumbnail(item,x,y,w,h,fn){camera.render(item,x,y,w,h);target(x,y,w,h,fn)},
+ back(toPhoto){
+  if(toPhoto){open(2);photo=wallpaperPhoto}
+  else{wallpapers.reset();page=0}
+ }
+})
 const calc=createCalculator(target)
 const stocks=createStocks({refresh:()=>refresh=true,target,pointTarget,save,edit,blur,data})
 let sketch,drawing=false
@@ -1637,6 +1666,7 @@ function other(){
  case 6:maps.draw(input,focus);break
  case 7:weatherApp();break
  case 11:
+ if(page===6)return wallpapers.draw()
  if(page===5)return chooseTone(false)
  if(page===4){
   bar('Sounds','Settings',()=>{stopPreview();page=0})
@@ -1654,8 +1684,8 @@ function other(){
   else bar('Settings')
   function setting(y,title,value,color,glyph,fn){
    if(iosMajor>=16){
-    if(y===82||y===235||y===345)box(6,y,308,y===82?129:86,'white',liquid?21:11)
-    if(y!==168&&y!==278&&y!==388)box(47,y+42.5,258,.5,'#d0d0d5')
+    if(y===82||y===235||y===345)box(6,y,308,y===235?86:129,'white',liquid?21:11)
+    if(y!==168&&y!==278&&y!==431)box(47,y+42.5,258,.5,'#d0d0d5')
    }else{box(0,y,320,43,'white');box(47,y+42.5,273,.5,'#ccc')}
    box(13,y+9,25,25,color,5);if(liquid)rim(13,y+9,25,25,5)
    if(iosMajor>=16&&(y===125||y===168))symbol(y===125?'wifi':'bluetooth',25.5,y+22,'white',17)
@@ -1670,6 +1700,7 @@ function other(){
   setting(235,iosMajor>=15?'Focus':'Do Not Disturb',dnd()?'On':'Off','#5856d6','☾',()=>page=3)
   setting(278,iosMajor>=16?'Sounds & Haptics':'Sounds',silent?'Silent':'On','#ff2959','♪',()=>page=4)
   setting(345,'About',version+'  •  '+capacity+' GB','#888','⚙',()=>notify(model+'  •  Model '+serial))
+  setting(431,'Wallpaper','','#28b6a5','▧',()=>page=6)
   setting(388,'Display & Brightness',Math.round(brightness*100)+'%','#007aff','☀',()=>brightness=brightness<=.5?1:brightness-.25)
   break
  }
@@ -1679,6 +1710,7 @@ function other(){
   switchRow(301,'Do Not Disturb',dnd(),toggleQuiet)
   row(360,'Notifications','Do Not Disturb schedule',()=>page=1)
  }
+ row(ios6?419:301,'Wallpaper',early?'Lock Screen':'Lock Screen and Home Screen',()=>page=6)
  break
  case 13:mail.draw(focus);break
  case 14:safari();break
@@ -2460,7 +2492,7 @@ function lock(frame){
   btn(20+slider,44,68,50,'➜',()=>{},red,30)
   return
  }
- if(!paintWall()){if(flat)wallpaper();else landscape(3,20,bodyHeight)}
+ if(!paintWall('lock')){if(flat)wallpaper();else landscape(3,20,bodyHeight)}
  if(flat)box(0,-topInset,320,fullHeight,'#0002')
  if(!recent)return unlock.draw(lockClock,frame)
  if(iosMajor>=16){c.save();lockFace();c.restore();return}
@@ -2597,7 +2629,7 @@ export function draw(drag,rotation){
  if(reveal<1){
   c.restore()
   c.save();c.globalAlpha=(1-reveal)**2
-  if(!paintWall()){if(flat)wallpaper();else landscape(3,20,bodyHeight)}
+  if(!paintWall('lock')){if(flat)wallpaper();else landscape(3,20,bodyHeight)}
   c.restore()
   unlock.draw(lockClock,frame,reveal)
   targets=[]
