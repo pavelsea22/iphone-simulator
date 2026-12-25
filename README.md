@@ -78,3 +78,23 @@ SOFTWARE.
 
 
 On iPhone Duo, choose **Unfold** to keep the active app on the right with app shortcuts on the left. **Fold** returns to the cover display. This is a simulated launcher, not independent multitasking.
+
+## Built-in wallpapers
+
+Settings → Wallpaper → Built-in Wallpapers opens the gallery with the simulated system’s default first. The earliest models share Earth and iOS 4 and 5 share water droplets. Static images represent animated wallpapers. Custom choices stay in IndexedDB. The standalone build embeds the images.
+
+Wallpaper artwork by Apple. Image sources include the following archives and publications.
+
+- [iOS 7](https://applescoop.org/image/wallpapers/iphone/88743075954953813-44696568167253258.jpg)
+- [iOS 9](https://www.iclarified.com/images/news/50083/235105/235105.png)
+- [iOS 10](https://www.iclarified.com/images/news/55648/265183/265183.png)
+- [iOS 11](https://www.iclarified.com/images/news/60886/292390/292390.png)
+- [iOS 12](https://www.mactrast.com/wp-content/uploads/2018/06/ios_12_wallpaper_iphone_6-7-8.jpeg)
+- [iOS 13](https://cdn.appleosophy.com/2019/06/2019-06-03-14.12.18.jpg)
+- [iOS 14](https://wallpapers.ispazio.net/wp-content/uploads/2020/06/1511.WWDC_2020_Warm_Light-414w-896h%403xiphone.png)
+- [iOS 15](https://img3.akspic.ru/attachments/crops/6/8/0/6/6/166086/166086-ios_15_official_stock_wallpaper_original_quality_wwdc21_light-1242x2688.jpg)
+- [iOS 16](https://img2.wallspic.com/attachments/crops/5/1/6/8/6/168615/168615-ios_16_official_wallpaper_light_v2-1080x1920.jpg)
+- [iOS 17](https://wallpapers.com/images/file/ios-17-1290-x-2796-wallpaper-qlh59144oi20o1vu.jpg)
+- [iOS 18](https://cdn.ipadizate.com/2024/06/ios-18-rosa-claro.jpeg?width=1200)
+- [iOS 26](https://www.ixpap.com/images/2025/06/iOS-26-Wallpaper-6-709x1536.jpg)
+- [iOS 27](https://wallpapercg.com/download/ios-27-stock-wallpaper-1320x2868-35624.png)

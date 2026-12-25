@@ -70,21 +70,37 @@ function save(){try{localStorage[storageKey]=JSON.stringify({watchlist:stocks.li
 let app=-1,page=0,chat=-1,locked=false,sleep=false,shutdown=false,powerOff=false,silent=false,vol=10,muted=false,ac,refresh=true,targets=[],input='',focus=false,offset=0,limit=0,slider=0,banner='',expiry=0,alert=-1,animation=-Infinity,origin=[160,screenHeight/2],now=new Date(),last=0
 iconsReady.then(()=>{refresh=true})
 let month=new Date(),selected=month.getDate(),photo=-1,photos=[0,1,2,3,4,5],playing=false,track=0,beat=0,stopwatch=0,started=0,call=0,brightness=1,wifi=cellular==='E'||cellular==='3G',city=cities[data.city]?data.city:0
-let background
-if(panel)background=deviceWallpaper()
-else if(typeof Image!=='undefined'&&globalThis.iphoneMedia){
- const img=new Image()
- img.onload=()=>{background=img;refresh=true}
- const wallpaperID=seven?0:eleven?3:notch?2:1
- img.src='data:image/webp;base64,'+((recent&&globalThis.iphoneWallpapers?.[wallpaperID])||walls[flat?'stars':five?'ripples':four?'drops':'earth'])
+function systemArtwork(version,walls,refresh){
+ const classic={1:'earth',4:'drops',6:'ripples',8:'stars'}
+ const primary=version||1
+ const list=[primary,...[1,4,6,7,8,9,10,11,12,13,14,15,16,17,18,26,27].filter(v=>v!==primary)]
+ const cache=new Map()
+ function get(key){
+  if(typeof Image==='undefined'||!list.includes(key))return null
+  let image=cache.get(key)
+  if(!image){
+   image=new Image()
+   cache.set(key,image)
+   image.onload=refresh
+   const data=walls[classic[key]]
+   image.src=data?'data:image/webp;base64,'+data:
+    globalThis.systemWallpaperData?.[key]||'wallpapers/ios'+key+([13,17].includes(key)?'.png':'.jpg')
+  }
+  return image.naturalWidth?image:null
+ }
+ return {primary,list,get}
 }
+const artwork=systemArtwork(iosMajor,walls,()=>refresh=true)
+const fallbackWall=panel?deviceWallpaper():null
+artwork.get(artwork.primary)
 function paintWall(screen='home'){
  return wallpapers.paint(screen)
 }
 function standardWall(){
+ const background=artwork.get(artwork.primary)||fallbackWall
  if(!background)return false
- const scale=Math.max(320/background.width,fullHeight/background.height)
- const w=background.width*scale,h=background.height*scale
+ const scale=Math.max(320/(pixelScale*background.width),fullHeight/background.height)
+ const w=background.width*scale*pixelScale,h=background.height*scale
  c.drawImage(background,(320-w)/2,(fullHeight-h)/2-topInset,w,h)
  if(recent)box(0,-topInset,320,fullHeight,grad(-topInset,fullHeight,'#0004','#0002','#0004'))
  return true
@@ -1141,7 +1157,7 @@ const camera=createCamera({target,pointTarget,notify,refresh:()=>refresh=true,ph
  view:()=>{open(2);photo=photos.length-1},
  shutter:()=>sound(flat?'photoShutter':'vPhotoShutter',()=>tone(100))})
 let wallpaperPhoto=-1
-const wallpapers=createWallpapers({bar,btn,row,photos,landscape,standard:standardWall,refresh:()=>refresh=true,
+const wallpapers=createWallpapers({bar,btn,row,photos,landscape,standard:standardWall,artwork,target,refresh:()=>refresh=true,
  clock:()=>time().split(' ')[0],notify,
  homePreview(){
   grid.slice(0,12).forEach((id,j)=>homeIcon(id,18+j%4*76,40+Math.floor(j/4)*85))

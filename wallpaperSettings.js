@@ -53,9 +53,10 @@ function resize(image){
 function compress(image){
  return new Promise((resolve,reject)=>image.toBlob(b=>b?resolve(b):reject(), 'image/jpeg',.92))
 }
-export function createWallpapers({bar,btn,row,photos,thumbnail,landscape,standard,refresh,notify,back,clock,homePreview}){
+export function createWallpapers({bar,btn,row,photos,thumbnail,landscape,standard,artwork,target,refresh,notify,back,clock,homePreview}){
  let mode='settings',draft=null,origin='settings',revision=0,busy=false
  const current={}
+ let galleryPage=0
  storage(screens).then(async stored=>{
   for(const screen of screens){
    const item=stored[screen]
@@ -69,7 +70,8 @@ export function createWallpapers({bar,btn,row,photos,thumbnail,landscape,standar
   revision++;draft=null;mode=origin='settings';busy=false
  }
  function dimensions(item){
-  const w=item.image?.width||320,h=item.image?.height||400
+  const image=item.key?artwork.get(item.key):item.image
+  const w=image?.width||320,h=image?.height||400
   const scale=Math.max(320/(pixelScale*w),fullHeight/h)*item.zoom
   return [w*scale*pixelScale,h*scale]
  }
@@ -77,7 +79,9 @@ export function createWallpapers({bar,btn,row,photos,thumbnail,landscape,standar
   if(!item)return standard()
   const [w,h]=dimensions(item)
   const x=(320-w)*item.x,y=-topInset+(fullHeight-h)*item.y
-  if(item.image)c.drawImage(item.image,x,y,w,h)
+  const image=item.key?artwork.get(item.key):item.image
+  if(image)c.drawImage(image,x,y,w,h)
+  else if(item.key)return standard()
   else{
    c.save();c.translate(x,y);c.scale(w/320,1);landscape(item.scene,0,h);c.restore()
   }
@@ -87,6 +91,7 @@ export function createWallpapers({bar,btn,row,photos,thumbnail,landscape,standar
   origin=from
   draft={x:.5,y:.5,zoom:1}
   if(typeof photo==='number')draft.scene=photo
+  else if(photo.key)draft.key=photo.key
   else draft.image=photo.image
   mode='crop';refresh()
  }
@@ -110,7 +115,7 @@ export function createWallpapers({bar,btn,row,photos,thumbnail,landscape,standar
   busy=true;refresh()
   let saved=false
   try{
-   const stored=item&&{x:item.x,y:item.y,zoom:item.zoom,scene:item.scene}
+   const stored=item&&{x:item.x,y:item.y,zoom:item.zoom,scene:item.scene,key:item.key}
    if(item?.image)stored.blob=await compress(item.image)
    await storage(keys,stored)
    saved=true
@@ -141,7 +146,7 @@ export function createWallpapers({bar,btn,row,photos,thumbnail,landscape,standar
   a.wallX=b.x;a.wallY=b.y;refresh()
  }
  function sample(screen,x){
-  const h=Math.min(195,H*.37),w=320*h/fullHeight
+  const h=Math.min(195,H*.37)-50,w=320*h/fullHeight
   c.save();c.translate(x-w/2,80);box(0,0,w,h,'#111',10);c.clip()
   c.scale(h/fullHeight,h/fullHeight);c.translate(0,topInset)
   paint(current[screen])
@@ -154,6 +159,28 @@ export function createWallpapers({bar,btn,row,photos,thumbnail,landscape,standar
  }
  function draw(){
   if(busy){txt('Please wait…',160,H/2,17,'#333');return}
+  if(mode==='gallery'){
+   bar('Wallpapers','Back',()=>mode='settings')
+   const cell=Math.floor((H-127)/3)
+   artwork.list.slice(galleryPage*9,galleryPage*9+9).forEach((key,i)=>{
+    const x=14+i%3*102,y=71+Math.floor(i/3)*cell,h=cell-25
+    const image=artwork.get(key)
+    c.save();box(x,y,88,h,'#293747',8);c.clip()
+    if(image){
+     const scale=Math.max(88/image.width,h/image.height)
+     const w=image.width*scale,t=image.height*scale
+     c.drawImage(image,x+(88-w)/2,y+(h-t)/2,w,t)
+    }
+    c.restore()
+    const title=key===1?'OS 1–3':key===4?'iOS 4–5':'iOS '+key
+    txt(title,x+44,y+h+11,13,key===artwork.primary?'#0064bf':'#27384e')
+    target(x,y,88,cell,()=>{if(artwork.get(key))preview({key},'gallery')})
+   })
+   if(galleryPage)btn(12,H-49,95,37,'Previous',()=>galleryPage--)
+   txt((galleryPage+1)+' / '+Math.ceil(artwork.list.length/9),160,H-30,14,'#27384e')
+   if(9*(galleryPage+1)<artwork.list.length)btn(213,H-49,95,37,'Next',()=>galleryPage++)
+   return
+  }
   if(mode==='roll'){
    bar('Camera Roll','Wallpaper',()=>mode='settings')
    photos.filter(p=>!p?.clip).slice(-20).forEach((photo,i)=>{
@@ -186,6 +213,7 @@ export function createWallpapers({bar,btn,row,photos,thumbnail,landscape,standar
   bar('Wallpaper','Settings',()=>back(false))
   screens.forEach((key,i)=>sample(key,homeAllowed?81+158*i:160))
   const y=Math.min(195,H*.37)+120
+  row(y-50,'Built-in Wallpapers','',()=>{galleryPage=0;mode='gallery'},50)
   row(y,'Choose a Photo','From this device',choose,52)
   row(y+52,'Camera Roll','From the simulator',()=>mode='roll',52)
   row(y+104,'Restore Default','',()=>{draft=null;mode='set'},48)

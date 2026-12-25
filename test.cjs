@@ -131,7 +131,13 @@ function next(){sim.swipe({x:270,y:220},{x:55,y:220},true);draw()}
 // Exercise the embedded image path as well as the canvas fallbacks tested above.
 const artwork=require('./icons.json')
 global.Image=class{
+ get naturalWidth(){return this.width||0}
  set src(url){
+  if(url.startsWith('wallpapers/')){
+   const bytes=fs.readFileSync(url)
+   assert(url.endsWith('.png')?bytes.toString('ascii',1,4)==='PNG':bytes.readUInt16BE(0)===0xffd8)
+   this.width=750;this.height=1334;this.onload();return
+  }
   if(url.startsWith('https://tile.openstreetmap.org/')){
    assert.equal(this.crossOrigin,'anonymous')
    this.name=url;this.onload();return
@@ -842,6 +848,8 @@ async function verifyWallpapers(){
  for(const [model,x,y] of [['iPhone',280,232],['iPhone 3G',280,232],['iPhone 3GS',40,315]]){
   boot(model);tap(x,y);has('Wallpaper');tap(78,320);has('Lock Screen')
   assert(!texts.includes('Home Screen'))
+  tap(87,268);has('OS 1–3');tap(255,450);has('iOS 27')
+  tap(45,40);has('Built-in Wallpapers')
   tap(81,372);has('Camera Roll');tap(115,90);has('Move and Scale')
   assert(sim.mapZoom({id:'screen',x:120,y:200},1));draw();has('200%')
   sim.swipe({x:100,y:200},{x:170,y:225},true)
