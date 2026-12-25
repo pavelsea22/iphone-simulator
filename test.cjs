@@ -54,7 +54,7 @@ function draw(){texts=[];clock+=1100;sim.draw()}
 function tap(x,y){sim.action(x,y);draw()}
 function home(){sim.hardware('home');draw();assert(texts.includes('iPod')||texts.includes('Music'))}
 function launch(i){tap(39+i%4*80,i<12?58+Math.floor(i/4)*84:425);assert(!texts.includes('Calculator')||i===9)}
-global.Image=class{set src(url){assert(url.startsWith("https://tile.openstreetmap.org/"));this.onload()}}
+global.Image=class{set src(url){assert(url.startsWith("https://tile.openstreetmap.org/")||url.startsWith("data:image/webp"));this.onload()}}
 for(let i=0;i<16;i++){launch(i);home()}
 launch(9);tap(39,320);tap(260,320);tap(117,320);tap(260,433);assert(texts.includes('9'));pressKey('=');draw();assert(texts.includes('14'));home()
 assert.doesNotMatch(fs.readFileSync('shell.html','utf8'),/<(?:textarea|input)\b|contenteditable/i)
@@ -914,7 +914,15 @@ async function verify(){
   const color=()=>new T.Raycaster(new T.Vector3(19,0,-100),new T.Vector3(0,0,1)).intersectObjects(sim.phone.children).find(h=>!h.object.material.transparent).object.material.color.getHex()
   const colors=new Set()
   for(const title of names){
+   const before=texts.length
    picker.onclick({target:{title}})
+   const ink=texts.slice(before)
+   assert.equal(ink.includes('iPhone'),i<=10,model+' rear wordmark')
+   assert.equal(ink.includes('(PRODUCT)'),title==='(PRODUCT)RED',model+' red edition')
+   assert.equal(ink.some(t=>t.includes(sim.models[i][3])),i<=8,model+' engraved model')
+   assert.equal(ink.includes(sim.models[i][2]+'GB'),i<3,model+' rear capacity')
+   assert.equal(ink.includes('0682'),i>=1&&i<=7,model+' regulatory marks')
+   assert.equal(ink.some(t=>t.includes('IMEI')),['iPhone','iPhone 5','iPhone 5c','iPhone 6'].includes(model),model+' IMEI')
    colors.add(color())
    assert.equal(localStorage['finish:'+model],title)
   }

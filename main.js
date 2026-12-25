@@ -1,3 +1,4 @@
+import {drawRear} from './rearMarkings'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {colorPicker} from './finishes'
 import {duo,fiveC,models,panel,gen,mini,pro,single,actionButton,capture,model,year,recent,seven,notch,eleven,topInset,fullHeight,body as dimensions,flat,five,screenHeight,four,ios5,curved,capacity,serial} from './models'
@@ -322,21 +323,15 @@ function material(ctx){
 }
 if(curved)plasticPlate=cap(26,79.4,4,back,plastic,true)
 else if(!four)cap(49,103,6,back,silver,true)
-let rear=surface(500,1040,2)
-rear.fillStyle='#191a1e';if(year===2007)rear.fillRect(0,870,500,180)
-rear.fillStyle=year===2007?'#393a3d':year===2008?'#87878a':'#c2c3c7';rear.textAlign='center'
-if(flat)rear.fillStyle=recent?'#87888d':'#434349'
-if(!eleven){
-rear.font='39px Helvetica';rear.fillText('iPhone',250,722)
-if(!recent||seven){
-rear.font='12px Helvetica';rear.fillText('Designed by Apple in California   Assembled in China',250,789)
-rear.fillText('Model No: '+serial,250,806)
-rear.font='23px Helvetica';rear.fillText('FCC   CE  0682   ⓘ',250,839)
-if(!four){rear.strokeStyle=rear.fillStyle;rear.beginPath();rear.roundRect(216,744,68,24,5);rear.stroke();rear.font='17px Helvetica';rear.fillText(capacity+'GB',250,757)}
-}}
-rear.translate(250,gen>=17&&pro?644:eleven?520:flat?177:233);rear.scale(1.12,1.12);rear.fill(new Path2D('M0 -32C-36 -51 -65 -14 -43 29C-21 72 -20 43 4 48C24 54 30 58 48 17C25 7 24 -19 42 -30C24 -47 9 -34 0 -32M0 -39Q-1 -64 25 -69Q26 -45 0 -39'))
-if(curved)plasticPrint(plasticCasing,plasticPlate,material(rear),mesh)
-else cap(49,103,6,back-(flat||five ? .05 : .015),material(rear),true)
+const rear=surface(500,1040,2),printMaterial=material(rear)
+printMaterial.name='Rear markings'
+printMaterial.depthWrite=false
+painters.push(finish=>{
+ drawRear(rear,{serial,capacity,year,gen,pro,eleven},finish)
+ printMaterial.map.needsUpdate=true
+})
+if(curved)plasticPrint(plasticCasing,plasticPlate,printMaterial,mesh)
+else cap(49,103,6,back-(flat||five ? .05 : .015),printMaterial,true)
 // The emitter faces out of the back. Both Duo leaves share this material,
 // so switching displays preserves the LED state without a second light.
 const glow=new T.ShaderMaterial({

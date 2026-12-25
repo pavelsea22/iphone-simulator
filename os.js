@@ -72,7 +72,7 @@ iconsReady.then(()=>{refresh=true})
 let month=new Date(),selected=month.getDate(),photo=-1,photos=[0,1,2,3,4,5],playing=false,track=0,beat=0,stopwatch=0,started=0,call=0,brightness=1,wifi=cellular==='E'||cellular==='3G',city=cities[data.city]?data.city:0
 function systemArtwork(version,walls,refresh){
  const classic={1:'earth',4:'drops',6:'ripples',8:'stars'}
- const primary=version||1
+ const primary=version===5?4:version||1
  const list=[primary,...[1,4,6,7,8,9,10,11,12,13,14,15,16,17,18,26,27].filter(v=>v!==primary)]
  const cache=new Map()
  function get(key){
