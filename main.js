@@ -58,7 +58,7 @@ function loft(profiles,mat,smooth=false){
 }
 const [width,height,depth]=dimensions||[67,138.1,6.9]
 const edge=width/2, end=height/2, mid=5.56-depth/2
-const back=recent?5.56-depth:flat?-1.34:fiveC?5.56-depth:five?-2.04:four?-3.75:curved?-6.7:-5.8
+const back=recent?5.56-depth:flat?-1.34:fiveC?5.56-depth:five?-2.04:four?-3.75:curved?-6.51:-5.8
 const squared=gen>=12
 const panelW=panel?panel[0]*25.4/(mini?476:gen===11?458:460):eleven?64.6:62.4
 const panelH=panel?panelW*panel[1]/panel[0]:eleven?139.8:135.1
@@ -245,6 +245,46 @@ const plastic=new T.MeshStandardMaterial({color:0x191a20,roughness:.17})
  cap(57,111,8.5,back,glass,true)
  }
 }
+// Apple iPhone 3G mechanical drawing, millimeters. Both plastic models
+// share the enclosure. The shoulder interpolation is an estimate.
+function plasticProfile(back){
+ const rings=Array.from({length:65},(_,j)=>{
+  const a=j*Math.PI/128,u=Math.sin(a),v=Math.cos(a),h=.85-back
+  return [26+35.87*u,79.4+35.87*u,4+6.5*u,back+h*(1-v)*(1-.4*v),
+   [35.87*v,6.5*v,h*u*(1.4-.8*v)]]
+ })
+ rings.push([61.87,115.27,10.5,3.25,[0,0,1]])
+ return rings
+}
+function plasticPrint(casing,plate,ink,mesh){
+ // Reuse the molded surface so the lettering wraps without floating.
+ for(const part of [casing,plate]){
+  const g=part.geometry.clone(),{position:p,uv}=g.attributes
+  for(let i=0;i<p.count;i++)uv.setXY(i,.5+(part===plate?1:-1)*p.getX(i)/49,.5+p.getY(i)/103)
+  const layer=mesh(g,ink,0,0,part.position.z-.018)
+  layer.rotation.copy(part.rotation)
+ }
+}
+function plasticLens(circle,back,chrome,dark,solid){
+ // Evaluate the same expanding rounded rectangles at every lens vertex.
+ function height(x,y){
+  let lo=0,hi=1
+  for(let i=0;i<18;i++){
+   const u=(lo+hi)/2,r=4+6.5*u
+   if(Math.hypot(Math.max(0,x-13-17.935*u+r),Math.max(0,y-39.7-17.935*u+r))>r)lo=u
+   else hi=u
+  }
+  const v=Math.sqrt(1-hi*hi)
+  return back+(.85-back)*(1-v)*(1-.4*v)
+ }
+ for(const [i,[r,m]] of [[2.665,chrome],[2.28,dark],[1.68,solid(0x343745)],[1.2,solid(0x0a0e1b)],[.7,solid(0x212845)],[.28,solid(0x818ab7)]].entries()){
+  const x=20.3+(i===5?.3:0),y=47.55+(i===5?.3:0)
+  const lens=circle(x,y,back,r,m),p=lens.geometry.attributes.position
+  for(let j=0;j<p.count;j++)p.setZ(j,back-height(x-p.getX(j),y+p.getY(j))+.06+i*.04)
+  lens.geometry.computeVertexNormals()
+ }
+}
+let plasticCasing,plasticPlate
 if(!four){
  // Quarter ellipse tangent to the rear plate and to the vertical button strip.
  // The plastic models sweep farther toward the front than the aluminum shell.
@@ -255,7 +295,8 @@ if(!four){
    [12*v,4.5*v,(shoulder-back)*u]]
  })
  shell.push([61,115,10.5,3.25,[0,0,1]])
- loft(shell,curved?plastic:silver,true).name='rounded casing'
+ plasticCasing=loft(curved?plasticProfile(back):shell,curved?plastic:silver,true)
+ plasticCasing.name='rounded casing'
  silver.onBeforeCompile=s=>{s.vertexShader='varying float height;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nheight=position.y;');s.fragmentShader='varying float height;\n'+s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\nif(height < -35.)diffuseColor.rgb=vec3(.009,.010,.014);')}
  // Keep the polished lip continuous over its crown and back down to the glass.
  const lip=new T.CubicBezierCurve(
@@ -263,9 +304,9 @@ if(!four){
   new T.Vector2(29.09,6.35),new T.Vector2(28.35,5.55))
  const bezel=lip.getPoints(36).map(({x,y},j)=>{
   const t=lip.getTangent(j/36)
-  return [2*x,2*x+54,x-20,y,[2*t.x,t.x,t.y]]
+  return [2*x+(curved?.87:0),2*x+54+(curved?.27:0),x-20,y,[2*t.x,t.x,t.y]]
  })
- loft([[61,115,10.5,3.25,[0,0,1]],bezel[0]],dark,true)
+ loft([curved?plasticProfile(back).at(-1):shell.at(-1),bezel[0]],dark,true)
  loft(bezel,chrome,true).name='rounded bezel'
 }
 function cap(w,h,r,z,m,reverse=false){
@@ -279,7 +320,8 @@ function material(ctx){
  let map=new T.CanvasTexture(ctx.canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=8
  return new T.MeshBasicMaterial({map,transparent:true})
 }
-if(!four)cap(49,103,6,back,curved?plastic:silver,true)
+if(curved)plasticPlate=cap(26,79.4,4,back,plastic,true)
+else if(!four)cap(49,103,6,back,silver,true)
 let rear=surface(500,1040,2)
 rear.fillStyle='#191a1e';if(year===2007)rear.fillRect(0,870,500,180)
 rear.fillStyle=year===2007?'#393a3d':year===2008?'#87878a':'#c2c3c7';rear.textAlign='center'
@@ -293,7 +335,8 @@ rear.font='23px Helvetica';rear.fillText('FCC   CE  0682   ⓘ',250,839)
 if(!four){rear.strokeStyle=rear.fillStyle;rear.beginPath();rear.roundRect(216,744,68,24,5);rear.stroke();rear.font='17px Helvetica';rear.fillText(capacity+'GB',250,757)}
 }}
 rear.translate(250,gen>=17&&pro?644:eleven?520:flat?177:233);rear.scale(1.12,1.12);rear.fill(new Path2D('M0 -32C-36 -51 -65 -14 -43 29C-21 72 -20 43 4 48C24 54 30 58 48 17C25 7 24 -19 42 -30C24 -47 9 -34 0 -32M0 -39Q-1 -64 25 -69Q26 -45 0 -39'))
-cap(49,103,6,back-(flat||five ? .05 : .015),material(rear),true)
+if(curved)plasticPrint(plasticCasing,plasticPlate,material(rear),mesh)
+else cap(49,103,6,back-(flat||five ? .05 : .015),material(rear),true)
 // The emitter faces out of the back. Both Duo leaves share this material,
 // so switching displays preserves the LED state without a second light.
 const glow=new T.ShaderMaterial({
@@ -471,8 +514,9 @@ function circle(x,y,z,r,m,axis='z'){
  else o.rotation.x=y>0?-Math.PI/2:Math.PI/2
  return o
 }
-if(!flat)for(let [r,m] of [[3.4,chrome],[2.9,dark],[2.15,solid(0x343745)],[1.55,solid(0x0a0e1b)],[.9,solid(0x212845)]])circle(21,lensY,back-.2+r*.04,r,m)
-if(!flat)circle(21.4,lensY+.4,back-.25,.38,solid(0x818ab7))
+if(curved)plasticLens(circle,back,chrome,dark,solid)
+else if(!flat)for(let [r,m] of [[3.4,chrome],[2.9,dark],[2.15,solid(0x343745)],[1.55,solid(0x0a0e1b)],[.9,solid(0x212845)]])circle(21,lensY,back-.2+r*.04,r,m)
+if(!flat&&!curved)circle(21.4,lensY+.4,back-.25,.38,solid(0x818ab7))
 function key(x,y,z,w,h,m,id,side=false){
  let s=new T.Shape(),r=h/2;s.absarc(w/2-r,0,r,-Math.PI/2,Math.PI/2);s.absarc(-w/2+r,0,r,Math.PI/2,1.5*Math.PI)
  let o=mesh(new T.ExtrudeGeometry(s,{depth:.52,bevelThickness:.2,bevelSize:.18,bevelSegments:5}),m,x,y,z)
@@ -513,7 +557,7 @@ if(recent){
  for(const x of [-6.8,6.8,-17])circle(x,-69.09,2.1,.55,dark,'y')
  for(const [r,m] of [[2.45,silver],[2.05,dark]])circle(-22,-69.16+r*.025,2.1,r,m,'y')
 }else{
-key(16,five?61.72:57.37,five?1.8:1,10,2.9,four?silver:chrome,'power')
+key(16,five?61.72:(curved?57.505:57.37),five?1.8:1,10,2.9,four?silver:chrome,'power')
 if(fiveC){
  for(const [id,y] of [['up',32],['down',21]])key(-29.55,y,1,8,2.7,silver,id,true)
 }else if(four){
@@ -534,12 +578,12 @@ if(fiveC){
  const seam=new T.LineLoop(outline,new T.LineBasicMaterial({color:0x333337}))
  seam.rotation.y=Math.PI/2;seam.position.set(29.32,-6,.8);phone.add(seam)
  mesh(new T.CircleGeometry(.48,24),dark,29.34,-12.9,.8).rotation.y=Math.PI/2
-}else key(-30.44,26,1,21,3.1,chrome,'volume',true)
-key(four?-29.3:-30.48,44,1,6,3.2,dark,'mute',true)
-muteMark=mesh(new T.BoxGeometry(.06,4.9,.85),solid(0xf46b1b),four?-29.83:-31.01,44,1.9)
-mute=key(four?-29.8:-30.98,44,1.6,5.6,1.4,chrome,'mute',true)
-if(!four){key(0,56.83,1,18,2.8,dark);key(0,56.87,1,17.7,2.5,silver)
-circle(7,57.65,1,.5,dark,'y')}
+}else key((curved?-30.875:-30.44),26,1,21,3.1,chrome,'volume',true)
+key(four?-29.3:(curved?-30.915:-30.48),44,1,6,3.2,dark,'mute',true)
+muteMark=mesh(new T.BoxGeometry(.06,4.9,.85),solid(0xf46b1b),four?-29.83:(curved?-31.445:-31.01),44,1.9)
+mute=key(four?-29.8:(curved?-31.415:-30.98),44,1.6,5.6,1.4,chrome,'mute',true)
+if(!four){key(0,(curved?56.965:56.83),1,18,2.8,dark);key(0,(curved?57.005:56.87),1,17.7,2.5,silver)
+circle(7,(curved?57.785:57.65),1,.5,dark,'y')}
 if(five){
  for(let [r,m] of [[2.4,chrome],[2.1,dark],[1.8,solid(0x252528)]])circle(-20,-62.04+r*.04,1.76,r,m,'y')
  key(0,-61.22,1.76,9,2.8,chrome);key(0,-61.31,1.76,8.1,2.1,dark)
@@ -549,10 +593,10 @@ if(five){
   for(let j=0;j<(side<0?5:10);j++)for(let z of [1,2.5])circle(side*(8.4+j*1.42),-61.94,z,.52,dark,'y')
  }
 }else{
-for(let [r,m] of [[2.8,chrome],[2.25,dark],[1.83,solid(0x222222)],[1.65,dark]])circle(-18,(four?57.76:57.68)-r*.05,1,r,m,'y')
-const portY=four?-56.91:-56.9
+for(let [r,m] of [[2.8,chrome],[2.25,dark],[1.83,solid(0x222222)],[1.65,dark]])circle(-18,(four?57.76:(curved?57.815:57.68))-r*.05,1,r,m,'y')
+const portY=four?-56.91:(curved?-57.035:-56.9)
 key(0,portY,1,22,3.4,chrome);key(0,portY-.1,1,21.4,2.9,dark);key(0,portY-.14,1,18,.6,solid(0x777777))
-for(let j of [-1,1])for(let i=0;i<9;i++)for(let k=-1;k<=1;k++)circle(j*(13.5+i),four?-57.62:-57.54,1+k,.38,dark,'y')
+for(let j of [-1,1])for(let i=0;i<9;i++)for(let k=-1;k<=1;k++)circle(j*(13.5+i),four?-57.62:(curved?-57.675:-57.54),1+k,.38,dark,'y')
 }
 }
 let openedScreen,closedParts,openParts

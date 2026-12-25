@@ -89,7 +89,17 @@ function boot(model){
    }
    if(name==='rounded casing'){
     assert.equal(at(normal,0).z,-1)
-    assert.equal(at(position,position.count-stride).x,30.5)
+    if(model==='iPhone')assert.equal(at(position,position.count-stride).x,30.5)
+    else{
+     assert.equal(at(position,0).x,13)
+     assert(Math.abs(at(position,position.count-stride).x-30.935)<.001)
+     assert(at(position,24*stride).z>at(position,0).z+.7)
+     const lip=sim.phone.getObjectByName('rounded bezel').geometry.attributes.position
+     for(const [axis,expected] of [['x',31.05],['y',57.75],['z',12.3+at(position,0).z]]){
+      const peak=Math.max(...Array.from({length:lip.count},(_,j)=>at(lip,j)[axis]))
+      assert(Math.abs(peak-expected)<.002)
+     }
+    }
     assert.equal(at(normal,position.count-stride).x,1)
    }
   }
