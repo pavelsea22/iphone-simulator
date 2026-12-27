@@ -53,6 +53,7 @@ if(recent){
 }
 if(ios5)apps[15]='Music'
 if(modern)apps[0]='Messages'
+Object.assign(apps,{43:'Tic-Tac-Toe',44:'Pixel Art',45:'Slide Puzzle',46:'Math Quiz'})
 const colors=['25b300 b3ff2a','f00 fff','50b9ff fff','aaa 333','c89661 754426','05245a 1e70bf','b2e98f fff','064dac 4bcaff','171719 000','49494b 111','ffffda ffe134','ddd 666','20a600 b5ff36','006bf9 71e1ff','0868ad 51c8ff','ff7700 ffd233','fff0bd c48953','f866f4 681cb3','58dfff 0046c2','383838 060606','516176 11151f','888 333','fbcb41 d17a04','fc4739 95050a','42cab0 006067','555 111','63544c 211916','e3b959 74400c','50c3eb 0066b4','d7a06a 703811','282828 000000']
 // Matching classic artwork from https://github.com/zagnut531/iOS-6-Icons
 // Use the canvas variants below for designs that changed between releases.
@@ -86,8 +87,34 @@ export const iconsReady=Promise.all(apps.map((name,id)=>{
   img.src='data:image/'+(early?'png':flat?'webp':'jpeg')+';base64,'+artwork[key]
  })
 }))
+function storeIcon(i,x,y){
+ c.save();c.translate(x,y)
+ const pair=[['#337dc2','#163156'],['#f77aa9','#6538bc'],['#ffc561','#d8620a'],['#56b989','#125546']][i-43]
+ box(0,0,57,57,grad(0,57,...pair),flat?13:10);c.clip()
+ if(i===43){
+  line('M20 5V52M37 5V52M5 20H52M5 37H52','#ffffff99',1.6)
+  line('M8 8l9 9M17 8l-9 9M24 24l9 9M33 24l-9 9M40 40l9 9M49 40l-9 9','white',3)
+  for(const [a,b] of [[45,12],[12,45]]){dot(a,b,6,'#ffbd36');dot(a,b,3,'#244f81')}
+ }else if(i===44){
+  ;['0110110','1111111','1111111','0111110','0011100','0001000'].forEach((row,j)=>{
+   for(let k=0;k<7;k++)if(row[k]==='1')box(8+k*6,12+j*6,6,6,j<2?'#fff':'#ffe67c')
+  })
+ }else if(i===45){
+  for(let j=0;j<4;j++){
+   const a=7+j%2*22,b=7+Math.floor(j/2)*22
+   box(a,b,20,20,j===2?'#a54b17':'#ffefca',4)
+   if(j!==2)txt([1,2,0,3][j],a+10,b+10,16,'#86410c')
+  }
+ }else{
+  line('M28 6V51M6 28H51','#ffffff55',1)
+  ;['+','−','×','÷'].forEach((mark,j)=>txt(mark,16+j%2*25,16+Math.floor(j/2)*25,21,j===3?'#ffdf68':'white'))
+ }
+ if(!flat)path('M0 0H57V24Q28 34 0 24Z',grad(0,32,'#ffffff99','#ffffff21'))
+ c.restore()
+}
 export function icon(i,x,y,d){
  if(pixelScale!==1)return proportional(x+28.5,()=>icon(i,x,y,d))
+ if(i>=43&&i<=46)return storeIcon(i,x,y)
  if(flat){
   if(!tiles[i])return flatIcon(i,x,y,d)
   c.save();c.beginPath();c.roundRect(x,y,57,57,13);c.clip()

@@ -936,6 +936,40 @@ async function verifyWallpapers(){
  delete global.indexedDB
  global.localStorage=oldStorage
 }
+function verifyStore(){
+ const original=global.localStorage
+ global.localStorage={}
+ for(const model of ['iPhone 3GS','iPhone 17']){
+  boot(model)
+  const extra=sim.screenHeight-480
+  const names=['Torch','Dice','Convert','Piano','Tic-Tac-Toe','Pixel Art','Slide Puzzle','Math Quiz']
+  sim.openApp(18);draw();has('8 apps');has('1–4 of 8')
+  names.slice(0,4).forEach(has)
+  next();has('5–8 of 8');names.slice(4).forEach(has)
+  tap(48,450);has('1–4 of 8')
+  for(let j=0;j<8;j++){
+   if(j===4)tap(260,450)
+   const y=150+79*(j%4)
+   tap(256,y);has('INSTALL');tap(256,y);has('Loading…');draw();has('OPEN')
+  }
+  for(let j=0;j<4;j++){
+   tap(256,150+79*j);has(names[4+j])
+   if(j===0){tap(78,184);has('X');has('O')}
+   if(j===1){
+    tap(34,88+extra/2);has('Undo')
+    assert.equal(JSON.parse(localStorage['pixelArt:'+model])[0],0)
+    tap(70,438+extra/2);assert.equal(JSON.parse(localStorage['pixelArt:'+model])[0],7)
+   }
+   if(j===2){tap(200,438+extra/2);has('Moves  0')}
+   if(j===3){tap(80,259+extra/2);has('Next');tap(220,431+extra/2);has('Question 2 of 10')}
+   sim.openApp(18);draw();next()
+  }
+  boot(model);sim.openApp(18);draw()
+  assert.equal(texts.filter(t=>t==='OPEN').length,4)
+  next();assert.equal(texts.filter(t=>t==='OPEN').length,4)
+ }
+ global.localStorage=original
+}
 function verifyClockAndLists(){
  const original=global.localStorage
  global.localStorage={}
@@ -979,6 +1013,7 @@ async function verify(){
  await verifyWallpapers()
  await verifyApps()
  verifyClockAndLists()
+ verifyStore()
  const counts=[1,2,2,2,2,2,5,3,6,4,2,6,4,4,3,6,6,4,4,6,6,5,5,3,6,4,4,5,4,4,5,4,4,2,5,3,3,3,3,4,4,2]
  for(const [i,[model]] of sim.models.entries()){
   boot(model)

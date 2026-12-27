@@ -68,7 +68,7 @@ export function createGames({target,tone,records,save}){
   }
   tone(380+i*23,.065)
  }
- function draw(){
+ function draw(standalone=false){
   if(!game){
    titles.slice(1).forEach((name,i)=>{
     const x=10+101*i
@@ -81,7 +81,7 @@ export function createGames({target,tone,records,save}){
    txt('More Games',160,392,15,'#ffefa9')
    return false
   }
-  txt(titles[game],160,94,23,'#ffe6a1')
+  txt(standalone?'Tic-Tac-Toe':titles[game],160,94,23,'#ffe6a1')
   txt(finished||help[game],160,122,14)
   const cols=game===2?3:4,step=game===2?82:game===1?69:62
   board.forEach((v,i)=>{
@@ -100,6 +100,7 @@ export function createGames({target,tone,records,save}){
   })
   txt(game===2?'Wins  '+(records[2]||0):'Moves  '+turns+'     Best  '+(records[game]||'—'),160,403,14)
   ;['‹ Games',finished?'Play Again':'Restart'].forEach((label,i)=>{
+   if(standalone&&!i){txt('You play X',84,443,15);return}
    box(12+i*152,422,144,42,'#0004',9);txt(label,84+i*152,443,16)
    target(12+i*152,422,144,42,()=>reset(i?game:0))
   })

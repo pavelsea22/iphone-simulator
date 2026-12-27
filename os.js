@@ -1,3 +1,4 @@
+import {createStoreApps} from './storeApps'
 import {createReminders} from './reminders'
 import {createGames} from './games'
 import {createTimers} from './timers'
@@ -32,7 +33,7 @@ const centerX=gridX+(flat?25:28),centerY=gridY+(flat?25:28)
 const sketchEnabled=version.startsWith('iOS ')&&parseInt(version.slice(4))>=9
 const extra=screenHeight-480, bodyHeight=screenHeight-20
 const storageKey=panel?'iphone:'+model:'iphone'+String(year).slice(-2)
-const catalog=[22,23,24,25]
+const catalog=[22,23,24,25,43,44,45,46]
 let data={}
 try{data=JSON.parse(localStorage[storageKey]||'{}')}catch{}
 let installed=year===2007?[]:(data.installed||[]).filter(id=>catalog.includes(id))
@@ -269,6 +270,7 @@ export function open(i,p=0){
  if(app===siriId)stopVoice()
  if(app===27&&deadline){deadline=0;score=data.lastScore||0}
  if(i===27)games.reset()
+ if(i===43)ticTacToe.reset(2)
  if(i===26)reminderUI.reset()
  if(app===3||app===2)camera.stop()
  if(i===3){camera.reset();torchOn=false}
@@ -402,6 +404,12 @@ export function swipe(start,end,done){
  if(app===3){camera.swipe(start,end,done);refresh=true;return}
  if(app===5){stocks.swipe(start,end,done);refresh=true;return}
  if(app===8&&page===4){timers.swipe(start,end);refresh=true;return}
+ if(app===44){storeApps.stroke(start,end,done);refresh=true;return}
+ if(app===18&&page>=0){
+  start.prevX=start.x+dx
+  if(done&&Math.abs(dx)>45){page=dx<0?1:0;refresh=true}
+  return
+ }
  if(app===9){calc.swipe(start,end,done);refresh=true;return}
  if(app===13){mail.swipe(start,end);refresh=true;return}
  if(listLimit&&start.y>=65&&end.y!==undefined){
@@ -1734,7 +1742,7 @@ function store(){
  bar('App Store')
  box(0,65,320,415+extra,'white')
  box(0,65,320,46,flat?'#007aff':grad(65,46,'#495b78','#172941'))
- txt(page<0&&removed.length?'Apple Apps':'Featured',14,88,20,'white',700,'left');if(!removed.length)txt('Local demos',302,88,13,'#c7d9ee',500,'right')
+ txt(page<0&&removed.length?'Apple Apps':'Featured',14,88,20,'white',700,'left');if(!removed.length)txt('8 apps',302,88,13,'#c7d9ee',500,'right')
  if(removed.length){
   const restoring=page<0
   btn(185,70,126,35,restoring?'Featured':'Restore Apps',()=>page=restoring?0:-1,blue,14)
@@ -1753,11 +1761,13 @@ function store(){
    return
   }
  }
- catalog.forEach((id,j)=>{
+ const second=page===1||page>=43
+ const first=second?4:0
+ catalog.slice(first,first+4).forEach((id,j)=>{
  let y=111+79*j
  icon(id,10,y+10,now)
  txt(apps[id],78,y+26,18,'#14233b',700,'left')
- txt([four?'LED flashlight':'Screen flashlight','Roll a die','Temperature','One octave'][j],78,y+50,13,'#657489',400,'left')
+ txt([four?'LED flashlight':'Screen flashlight','Roll a die','Temperature','One octave','Play against the phone','Draw on a pixel grid','Arrange the tiles','Add and subtract'][first+j],78,y+50,13,'#657489',400,'left')
  box(0,y+78,320,1,'#ccd3db')
  if(download?.id===id){
  txt('Loading…',265,y+30,13,'#334967')
@@ -1766,10 +1776,12 @@ function store(){
  else btn(224,y+22,82,34,page===id?'INSTALL':'FREE',()=>{
  if(download)return notify('Finishing another download')
  if(page!==id){page=id;return}
- download={id,start:Date.now()};page=0
+ download={id,start:Date.now()};page=first?1:0
  },page===id?green:blue,13)
  })
- txt('Hold an icon to rearrange or remove apps.',160,455,13,'#50647b',400)
+ txt(second?'5–8 of 8':'1–4 of 8',160,453,14,'#50647b',500)
+ if(second)btn(10,435,94,36,'‹ Previous',()=>page=0)
+ else btn(216,435,94,36,'More ›',()=>page=1)
 }
 function voiceMemos(){
  bar('Voice Memos')
@@ -1915,7 +1927,7 @@ async function askSiri(spoken=false){
   const pending=reminders.filter(r=>!r.done)
   siriAnswer=pending.length?pending.map(r=>r.title).join(', '):'Your list is empty.'
  }else if(/^open /i.test(q)){
-  const id=apps.findIndex(name=>name.toLowerCase()===q.slice(5).replace(/[.?!]$/,'').toLowerCase())
+  const id=apps.findIndex(name=>name?.toLowerCase()===q.slice(5).replace(/[.?!]$/,'').toLowerCase())
   if(availableApps().includes(id)){open(id);return}
   siriAnswer='I can’t find that app on this iPhone.'
  }else if(contact>=0&&/^call /i.test(q)){open(12);input=names[contact];call=Date.now();return}
@@ -2297,10 +2309,18 @@ function recentApp(){
   else wrap('Take the ferry from Seattle at sunset. Watch the city fade into the distance as the Olympic Mountains come into view.',280).forEach((v,i)=>txt(v,16,389+i*20,15,'#333',400,'left'))
  }
 }
+const storeApps=createStoreApps({target,bar,btn,tone,green,red})
+const ticTacToe=createGames({target,tone,records,save})
 function extraApp(){
  if(recent&&(app===29||app>=36&&app<=40))return recentApp()
  if(flat&&app>=31&&app<=35)return newApp()
  switch(app){
+ case 43:
+  box(0,20,320,bodyHeight,grad(20,bodyHeight,'#236daf','#10233d'))
+  ticTacToe.draw(true);break
+ case 44:storeApps.art();break
+ case 45:storeApps.puzzle();break
+ case 46:storeApps.quiz();break
  case 26:reminderUI.draw(input,focus);break
  case 27:gameCenter();break
  case 28:other();break
