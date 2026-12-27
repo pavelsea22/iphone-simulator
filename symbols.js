@@ -16,6 +16,10 @@ export function symbol(name,x,y,ink='white',size=22){
    case 'torch':
     box(-6,-11,12,3,ink,1);path('M-6 -7H6L4 -3V9Q4 11 2 11H-2Q-4 11 -4 9V-3Z',ink)
     box(-1.7,-2,3.4,7,'#39404e',2);dot(0,2,1.1,ink);break
+   case 'world':
+    ring(0,0,10,1.6);stroke('M-10 0H10M-8 -6H8M-8 6H8M0 -10C-6 -6 -6 6 0 10C6 6 6 -6 0 -10',1.3);break
+   case 'countdown':
+    stroke('M0 -10A10 10 0 1 1 -8 -6M0 -10V-6M0 0L-5 -5',2.2);dot(0,0,1.8,ink);break
    case 'alarm':ring(0,1,9);stroke('M0 -4V1L4 3M-10 -7L-7 -10M7 -10L10 -7M-6 8L-8 10M6 8L8 10');break
    case 'timer':ring(0,1,9);stroke('M0 -1V-5M-2 -11H2M7 -6L9 -8');dot(0,1,1.6,ink);break
    case 'calculator':

@@ -359,8 +359,8 @@ boot('iPhone 4S')
 checkRetinaIcons(true)
 for(const label of ['Messages','Reminders','Game Center','Newsstand','Videos','Music'])has(label)
 tap(280,310);has('iOS 5.0  •  16 GB');home()
-tap(120,225);tap(275,41);enter('Pick up the groceries');has('Pick up the groceries')
-tap(30,145);has('Completed');home()
+tap(120,225);tap(286,94);enter('Pick up the groceries');has('Pick up the groceries')
+tap(30,145);has('✓');tap(26,44);has('Completed');has('Pick up the groceries');home()
 const homePoint=new T.Vector3(0,-45.7,5.56).project(sim.camera)
 const press={pointerId:1,clientX:(homePoint.x+1)*600,clientY:(1-homePoint.y)*450,button:0,preventDefault:noop}
 elements.view.onpointerdown(press);clock+=800;sim.tick();elements.view.onpointerup(press);draw();has('Siri')
@@ -936,9 +936,49 @@ async function verifyWallpapers(){
  delete global.indexedDB
  global.localStorage=oldStorage
 }
+function verifyClockAndLists(){
+ const original=global.localStorage
+ global.localStorage={}
+ for(const [model] of sim.models){
+  boot(model)
+  const h=sim.screenHeight
+  sim.openApp(8);draw();tap(280,h-24);has('When Timer Ends')
+  tap(255,h-111);has('Pause')
+  tap(255,h-111);has('Resume')
+  clock+=61000;draw();has('Paused')
+  tap(255,h-111);has('Pause')
+  sim.hardware('home');clock+=61000;draw();has('Timer');has('Stop')
+  tap(160,h/2+54);assert(!texts.includes('Stop'))
+ }
+ boot('iPhone 17')
+ sim.openApp(8,4);draw()
+ sim.swipe({x:265,y:200},{x:265,y:122},true);draw()
+ tap(255,537);has('01:02')
+ tap(280,42);tap(255,537);has('‹       2 of 2       ›')
+ tap(100,413);has('‹       1 of 2       ›')
+ tap(65,537);tap(65,537);has('When Timer Ends')
+ sim.openApp(26);draw();has('Today');has('My Lists')
+ tap(263,45);enter('School');has('School')
+ tap(280,604);typeText('Pack lunch tomorrow at 9 am');tap(275,190);tap(273,352);tap(285,42);has('Pack lunch')
+ tap(42,43);tap(216,182);has('Flagged');has('Pack lunch')
+ tap(25,144);assert(!texts.includes('Pack lunch'))
+ tap(42,43);tap(65,255);has('Completed');has('Pack lunch')
+ boot('iPhone 17');sim.openApp(26);draw();has('School')
+ tap(83,600);enter('lunch');has('Pack lunch')
+ for(const model of ['iPhone 4S','iPhone 6']){
+  boot(model);sim.openApp(27);draw()
+  tap(60,316);tap(55,200);tap(121,200);has('Moves  1     Best  —')
+  tap(77,443);tap(160,316);tap(77,184);has('X');has('O')
+  tap(77,443);tap(260,316);tap(65,172)
+  assert(texts.includes('Moves  1     Best  —')||texts.includes('You win!'))
+  tap(77,443);has('Star Tap')
+ }
+ global.localStorage=original
+}
 async function verify(){
  await verifyWallpapers()
  await verifyApps()
+ verifyClockAndLists()
  const counts=[1,2,2,2,2,2,5,3,6,4,2,6,4,4,3,6,6,4,4,6,6,5,5,3,6,4,4,5,4,4,5,4,4,2,5,3,3,3,3,4,4,2]
  for(const [i,[model]] of sim.models.entries()){
   boot(model)

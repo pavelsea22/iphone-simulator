@@ -1,3 +1,6 @@
+import {createReminders} from './reminders'
+import {createGames} from './games'
+import {createTimers} from './timers'
 import {createDialer} from './dialer'
 import {createPasses} from './passes'
 import {createWallpapers} from './wallpaperSettings'
@@ -44,6 +47,7 @@ const greetings=['Hey! How’s the new iPhone?','Want to take photos this weeken
 const threads=names.map((_,i)=>data.threads?.[i]??(greetings[i]?[{body:greetings[i]}]:[]))
 const unread=names.map((_,i)=>data.unread?.[i]??0)
 let notes=data.notes||[],pending=data.pending||[]
+const lists=data.lists||[iosMajor>=13?'Reminders':'My List'],records=data.records||{}
 let reminders=data.reminders||[],dismissed=data.dismissed||[],best=data.best||0,rounds=data.rounds||0
 const quiet={manual:false,scheduled:false,from:1320,to:420,...data.quiet}
 function inSchedule(t){
@@ -68,7 +72,7 @@ function toggleQuiet(){
  }
  save()
 }
-function save(){try{localStorage[storageKey]=JSON.stringify({watchlist:stocks.list,mail:mail.messages,mailContactCount:contacts.length,customContacts:contacts.slice(defaults.length),city,alarm,ringtone,quiet,threads,unread,notes,pending,installed,board,reminders,dismissed,best,rounds,lastScore:deadline?data.lastScore:score})}catch{}}
+function save(){try{localStorage[storageKey]=JSON.stringify({records,watchlist:stocks.list,mail:mail.messages,mailContactCount:contacts.length,customContacts:contacts.slice(defaults.length),city,alarm,ringtone,quiet,threads,unread,notes,pending,installed,board,reminders,lists,dismissed,best,rounds,lastScore:deadline?data.lastScore:score})}catch{}}
 let app=-1,page=0,chat=-1,locked=false,sleep=false,shutdown=false,powerOff=false,silent=false,vol=10,muted=false,ac,refresh=true,targets=[],input='',focus=false,offset=0,limit=0,slider=0,banner='',expiry=0,alert=-1,animation=-Infinity,origin=[160,screenHeight/2],now=new Date(),last=0
 iconsReady.then(()=>{refresh=true})
 let month=new Date(),selected=month.getDate(),photo=-1,photos=[0,1,2,3,4,5],playing=false,track=0,beat=0,stopwatch=0,started=0,call=0,brightness=1,wifi=cellular==='E'||cellular==='3G',city=cities[data.city]?data.city:0
@@ -147,7 +151,7 @@ let volumeUntil=0
 function notify(s,i=-1){volumeUntil=0;banner=s;alert=i;expiry=Date.now()+(i<0?1200:3800);refresh=true}
 function openAlert(){
  if(alert>=0&&!locked){open(0);conversation(alert)}
- else if(alert===-2&&!locked)open(26)
+ else if(alert===-2&&!locked){open(26);reminderUI.reset(alertReminder)}
  banner=''
 }
 function receive(p){
@@ -214,7 +218,7 @@ function submit(){
  }
  if(app===6){maps.submit(input);return}
  if(app===siriId)askSiri()
- else if(app===26&&page)saveReminder()
+ else if(app===26)reminderUI.submit(input)
  else if(app===0)send()
  else if(app===14){page=1;blur()}
  else if(app===10)changeText(input+'\n')
@@ -264,7 +268,8 @@ export function open(i,p=0){
  center=false
  if(app===siriId)stopVoice()
  if(app===27&&deadline){deadline=0;score=data.lastScore||0}
- if(i===26)reminderPage=0
+ if(i===27)games.reset()
+ if(i===26)reminderUI.reset()
  if(app===3||app===2)camera.stop()
  if(i===3){camera.reset();torchOn=false}
  if(i===5)stocks.reset()
@@ -396,6 +401,7 @@ export function swipe(start,end,done){
  if(app===11&&page===6){wallpapers.drag(start,end);return}
  if(app===3){camera.swipe(start,end,done);refresh=true;return}
  if(app===5){stocks.swipe(start,end,done);refresh=true;return}
+ if(app===8&&page===4){timers.swipe(start,end);refresh=true;return}
  if(app===9){calc.swipe(start,end,done);refresh=true;return}
  if(app===13){mail.swipe(start,end);refresh=true;return}
  if(listLimit&&start.y>=65&&end.y!==undefined){
@@ -449,7 +455,7 @@ function volumeHUD(){
 function time(d=now){return d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})}
 function status(overlay=false){
  if(notch){
-  const light=app===30&&!liquid||locked||app<0||overlay||iosMajor>=16&&app===42||app===siriId||app===7||app===3||app===5||app===9||iosMajor<16&&app===8&&page===1
+  const light=darkTimer()||app===30&&!liquid||locked||app<0||overlay||iosMajor>=16&&app===42||app===siriId||app===7||app===3||app===5||app===9||iosMajor<16&&app===8&&page===1
   const ink=light?'white':'#111'
   if(!light)box(0,-topInset,320,38,liquid?'#f2f2f7':'#f8f8f8')
   if(overlay&&center)txt(airplane?'':'AT&T',41,3,11)
@@ -466,7 +472,7 @@ function status(overlay=false){
   if(dnd())txt('☾',68,2,12,ink)
   return
  }
- if(flat)return status8(locked?'':time(),app===30||locked||app<0||center||app===siriId||app===7||app===3||app===5||app===9,wifi,dnd(),playing,airplane,mobileData)
+ if(flat)return status8(locked?'':time(),darkTimer()||app===30||locked||app<0||center||app===siriId||app===7||app===3||app===5||app===9,wifi,dnd(),playing,airplane,mobileData)
  box(0,0,320,20,app<0||locked?'#000':grad(0,20,'#333','#000'))
  for(let j=0;j<5;j++)box(4+j*3.6,15-j*2.5,2.6,2+j*2.5,'white')
  txt('AT&T',42,11,12)
@@ -1296,15 +1302,15 @@ function playRing(){
   source.stop(ac.currentTime+Math.max(0,(ringing.until-Date.now())/1000))
  }
 }
-function beginRing(isAlarm){
+function beginRing(isAlarm,timer){
  stopPreview();stopVoice();ringing?.source?.stop()
  sleep=false;banner='';volumeUntil=0;refresh=true
- ringing={alarm:isAlarm,id:isAlarm?alarm.sound:ringtone,until:Date.now()+(isAlarm?60000:30000)}
+ ringing={timer,alarm:isAlarm,id:timer?timer.sound:isAlarm?alarm.sound:ringtone,until:Date.now()+(isAlarm?60000:30000)}
  playRing()
 }
 function endRing(snooze=false){
  ringing.source?.stop()
- if(snooze){alarm.due=Date.now()+540000;save();notify('Snoozed for 9 minutes')}
+ if(snooze&&!ringing.timer){alarm.due=Date.now()+540000;save();notify('Snoozed for 9 minutes')}
  ringing=null;refresh=true
 }
 function ringDialog(){
@@ -1313,9 +1319,11 @@ function ringDialog(){
  box(0,0,320,screenHeight,'#0007')
  box(18,y,284,192,flat?'#fafafaf7':grad(y,192,'#435676','#14243f'),15)
  const fg=flat?'#151515':'white'
- txt(ringing.alarm?'Alarm':'Incoming call',160,y+31,18,fg)
+ txt(ringing.timer?'Timer':ringing.alarm?'Alarm':'Incoming call',160,y+31,18,fg)
  txt(ringing.alarm?time():names[0],160,y+79,35,fg,400)
- if(ringing.alarm){
+ if(ringing.timer){
+  btn(30,y+125,260,50,'Stop',()=>endRing(),red)
+ }else if(ringing.alarm){
   btn(30,y+125,125,50,'Stop',()=>endRing(),red)
   btn(165,y+125,125,50,'Snooze',()=>endRing(true))
  }else{
@@ -1349,19 +1357,28 @@ function alarmPanel(){
  txt(alarm.due?'Next alarm · '+new Date(alarm.due).toLocaleString('en-US',{weekday:'short',hour:'numeric',minute:'2-digit'}):'Alarm off',160,373,15,'#33496b')
  txt('Keep this tab active for the alarm.',160,400,13,'#46516a',400)
 }
+const timers=createTimers({target,btn,green,red,notify})
+function darkTimer(){return app===8&&page===4&&iosMajor>=10}
 function clock(){
  if(page===3)return chooseTone(true)
- bar(['World Clock','Stopwatch','Alarm'][page])
+ const dark=darkTimer(),timerLabel=iosMajor>=17?'Timers':'Timer'
+ if(dark){
+  box(0,-topInset,320,fullHeight,'#000')
+  txt(timerLabel,160,42,17)
+ }else bar(['World Clock','Stopwatch','Alarm',null,timerLabel][page])
  const bottom=screenHeight-49
- if(liquid)glass(4,bottom+1,312,46,23,'#ffffffee')
- else box(0,bottom,320,49,flat?'#fafafa':grad(bottom,49,'#535353','#111','#000'))
- ;['World Clock','Alarm','Stopwatch'].forEach((name,i)=>{
-  const index=[0,2,1][i],x=320*i/3
-  if(liquid&&page===index)box(x+7,bottom+5,92,38,'#ff472319',19)
-  if(page===index&&!flat)box(x+3,bottom+3,100,43,'#ffffff26',6)
-  txt(name,x+53,bottom+25,14,page===index?(flat?'#ff3b30':'white'):(flat?'#777':'#aaa'))
-  target(x,bottom,106,49,()=>page=index)
+ if(liquid)glass(4,bottom+1,312,46,23,dark?'#242427ee':'#ffffffee')
+ else box(0,bottom,320,49,dark?'#161616':flat?'#fafafa':grad(bottom,49,'#535353','#111','#000'))
+ ;['World Clock','Alarm','Stopwatch',timerLabel].forEach((name,i)=>{
+  const index=[0,2,1,4][i],x=80*i
+  const ink=page===index?(dark?'#ff9f0a':flat?'#ff3b30':'white'):(flat?'#888':'#aaa')
+  if(liquid&&page===index)box(x+3,bottom+5,74,38,'#ff8f251e',19)
+  if(page===index&&!flat)box(x+3,bottom+3,74,43,'#ffffff26',6)
+  symbol(['world','alarm','timer','countdown'][i],x+40,bottom+16,ink,20)
+  txt(name,x+40,bottom+35,10,ink)
+  target(x,bottom,80,49,()=>page=index)
  })
+ if(page===4)return timers.draw()
  if(page===2)return alarmPanel()
  if(page){let elapsed=stopwatch+(started?Date.now()-started:0)
  txt(new Date(elapsed).toISOString().slice(11,22),160,179,44,'black',400)
@@ -1774,63 +1791,20 @@ function voiceMemos(){
  })
  txt('Demo tones only • No microphone',160,449,14,'#bac9d9')
 }
-let center=false,centerPage=0,reminderPage=0,editItem=null,delay=0
+let center=false,centerPage=0,alertReminder
 let siriAnswer='',question='',recognition=null
 let score=data.lastScore||0,deadline=0,spot=0
 const siriId=41
 function dueLabel(r){
  return r.due?new Date(r.due).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'No date'
 }
-function saveReminder(){
- const item=parseReminder(input)
- if(!item.title){notify('Enter a reminder and a valid time');return}
- if(delay>0)item.due=Date.now()+delay*60000
- else if(editItem&&!item.due&&delay===0)item.due=editItem.due
- if(editItem)Object.assign(editItem,item,{notified:false,done:false,dismissed:false})
- else reminders.unshift(item)
- save();blur();page=reminderPage=0;editItem=null
-}
-function reminderApp(){
- box(0,20,320,bodyHeight,flat?'#363639':grad(20,bodyHeight,'#514840','#211b19'))
- if(page){
-  bar(editItem?'Edit Reminder':'New Reminder','Cancel',()=>{blur();page=0},'Done',saveReminder)
-  box(10,84,300,110,'#fffdf4',8)
-  wrap(input?input+(focus?'|':''):'What do you need to do?',270).slice(-4).forEach((s,j)=>txt(s,22,106+22*j,16,input?'#222':'#888',400,'left'))
-  target(10,84,300,110,()=>edit(input))
-  if(focus)btn(224,201,86,29,'Hide',blur)
-  txt('Remind me',20,218,16,'white',600,'left')
-  const choices=editItem?.due?[0,-1,10,60]:[-1,1,10,60]
-  choices.forEach((v,j)=>btn(10+j*76,238,72,38,v===0?'Keep':v===-1?'None':v+' min',()=>delay=v,delay===v?green:blue,13))
-  txt('Or include “tomorrow at 9 am” in the text.',160,307,14)
-  if(editItem&&!focus)btn(30,382,260,46,'Delete Reminder',()=>{
-   reminders=reminders.filter(r=>r!==editItem);save();blur();page=reminderPage=0
-  },red)
-  return
- }
- function start(r){editItem=r;delay=r?.due?0:-1;page=1;edit(r?.title||'')}
- bar('Reminders',null,null,'+',()=>start(null))
- box(7,74,306,flat?480:390,flat?'#fff':'#fffdf4',7)
- txt('My List',22,100,23,flat?'#ff3b30':'#4a3b32',700,'left')
- txt(reminders.filter(r=>!r.done).length+' left',290,100,14,'#856c58',500,'right')
- if(!reminders.length)txt('Tap + to add a reminder.',160,218,17,'#776d64')
- reminders.slice(reminderPage*6,reminderPage*6+6).forEach((r,j)=>{
-  let y=121+j*49
-  box(7,y,306,1,'#cdc8b7');box(19,y+13,22,22,'#827a71',4);box(21,y+15,18,18,'#fff',3)
-  if(r.done)txt('✓',31,y+23,23,'#42773c')
-  txt(r.title,53,y+16,16,r.done?'#999':'#232220',600,'left',240)
-  txt(r.done?'Completed':dueLabel(r),53,y+35,12,r.due&&r.due<=Date.now()&&!r.done?'#b02325':'#817569',400,'left')
-  target(7,y,44,49,()=>{r.done=!r.done;r.notified=r.done;r.dismissed=false;save()})
-  target(51,y,260,49,()=>start(r))
- })
- if(reminderPage)btn(17,421,80,34,'Previous',()=>reminderPage--)
- if(reminders.length>(reminderPage+1)*6)btn(223,421,80,34,'Next',()=>reminderPage++)
-}
+const reminderUI=createReminders({items:reminders,lists,save,edit,blur,notify,bar,wrap,target,dueLabel})
 function checkAlerts(t){
  for(const r of reminders){
   if(!removed.includes(26)&&!r.done&&!r.notified&&r.due&&r.due<=t&&!powerOff){
    r.notified=true;save();refresh=true
    if(locked&&dnd(t))continue
-   notify('Reminder: '+r.title,-2);expiry=t+4000
+   alertReminder=r;notify('Reminder: '+r.title,-2);expiry=t+4000
    tone(880,.2);tone(1175,.25,.17)
    if(sleep)sleep=false
   }
@@ -1904,7 +1878,7 @@ function notificationCenter(offset=0){
    launch:()=>{open(0);conversation(i)},clear:()=>dismissed[i]=threads[i].length})
  })
  for(const r of reminders)if(r.notified&&!r.done&&!r.dismissed)items.push({label:'Reminders • '+dueLabel(r),body:r.title,
-  launch:()=>{open(26);reminderPage=Math.floor(reminders.indexOf(r)/6)},clear:()=>r.dismissed=true})
+  launch:()=>{open(26);reminderUI.reset(r)},clear:()=>r.dismissed=true})
  centerPage=Math.min(centerPage,Math.max(0,Math.ceil(items.length/4)-1))
  if(!items.length)txt('No New Notifications',160,modernCenter?324:272,modernCenter?14:18,'#ccd1dc')
  items.slice(centerPage*4,centerPage*4+4).forEach((item,j)=>{
@@ -2005,6 +1979,7 @@ function siri(){
  target(116,350,88,89,listen)
  txt('Voice may send audio to your browser’s service.',160,458,12,'#ccc',400)
 }
+const games=createGames({target,tone,records,save})
 function gameCenter(){
  if(flat){box(0,20,320,bodyHeight,grad(20,bodyHeight,'#38afe8','#2d5895'));bar('Game Center')}
  else{box(0,20,320,bodyHeight,grad(20,bodyHeight,'#28674b','#12432e','#082d1c'))
@@ -2018,18 +1993,19 @@ function gameCenter(){
   target(x-40,y-43,80,80,()=>{if(Date.now()<deadline){score++;spot=(spot+1+Math.floor(Math.random()*8))%9;tone(540+score*12)}})
   return
  }
+ if(!page&&games.draw())return
  txt('Star Tap',160,111,29,'#ffe6a1')
  txt('Tap as many stars as you can in 15 seconds.',160,147,14)
  btn(61,173,198,46,rounds?'Play Again':'Play',()=>{score=0;spot=4;deadline=Date.now()+15000},green,20)
  txt(rounds?'Last score  '+score+'     Best  '+best:'Local leaderboard',160,246,16)
- if(!page){
+ if(page===2){
   const players=[['You',best],['Alex',12],['Maya',18],['Ben',8]].sort((a,b)=>b[1]-a[1])
   players.forEach(([n,s],j)=>{box(18,269+j*33,284,32,'#0003');txt((j+1)+'     '+n,33,286+j*33,16,n==='You'?'#ffda73':'white',600,'left');txt(s,280,286+j*33)})
- }else{
+ }else if(page===1){
   ;[[1,'First star'],[10,'Double digits'],[20,'Star collector']].forEach(([n,label],j)=>txt((best>=n?'★  ':'☆  ')+label+'  •  '+n,160,288+j*42,18,best>=n?'#ffda73':'#bbb'))
  }
- btn(13,421,143,44,'Leaderboard',()=>page=0,page?blue:green)
- btn(164,421,143,44,'Achievements',()=>page=1,page?green:blue)
+ btn(13,421,143,44,page===2?'Games':'Leaderboard',()=>page=page===2?0:2,blue)
+ btn(164,421,143,44,page===1?'Games':'Achievements',()=>page=page===1?0:1,blue)
 }
 
 let controls=false,today=false,airplane=false,bluetooth=false,portrait=false
@@ -2107,7 +2083,7 @@ function modernControls(){
   for(let j=0;j<=16;j++)target(x,y+wide*(16-j)/17,side,wide/17,()=>{if(i)vol=j;else brightness=Math.max(.25,j/16)})
  })
  button(0,4,'torch',toggleTorch,torchOn)
- button(1,4,'timer',()=>open(8,1))
+ button(1,4,'timer',()=>open(8,4))
  button(2,4,'calculator',()=>open(9))
  button(3,4,'camera',()=>open(3))
 }
@@ -2325,7 +2301,7 @@ function extraApp(){
  if(recent&&(app===29||app>=36&&app<=40))return recentApp()
  if(flat&&app>=31&&app<=35)return newApp()
  switch(app){
- case 26:reminderApp();break
+ case 26:reminderUI.draw(input,focus);break
  case 27:gameCenter();break
  case 28:other();break
  case 29:
@@ -2559,6 +2535,8 @@ export function draw(drag,rotation){
   alarm.due=0;save()
  }
  if(ringing&&t>=ringing.until)endRing()
+ const expired=timers.tick(t,!ringing&&!powerOff)
+ if(expired)beginRing(true,expired)
  if(playStart&&t-playStart>=memoDuration){playStart=0;refresh=true}
  if(playStart&&t-last>=50)tone(380+120*Math.sin((t-playStart)/240),.09,0,'sine',true)
  if(ios5)checkAlerts(t)
@@ -2567,7 +2545,7 @@ export function draw(drag,rotation){
  if(banner&&t>expiry){banner='';refresh=true}
  const reveal=unlock.progress(frame)
  if(reveal<1||locked&&!sleep&&!shutdown&&!recent&&unlock.moving&&t-last>=32)refresh=true
- if(!refresh&&a===1&&t-last<(camera.active||editing||download||memoStart||playStart||app===8&&started||(app===4||app===28)&&page||deadline?50:1000))return
+ if(!refresh&&a===1&&t-last<(camera.active||editing||download||memoStart||playStart||app===8&&(started||page===4)||(app===4||app===28)&&page||deadline?50:1000))return
  last=t;refresh=a<1||reveal<1;targets=[];now=new Date()
  const pulling=ios5&&drag?.id==='screen'&&drag.moved&&drag.lastY!==undefined&&!locked&&!shutdown
  const height=pulling?Math.max(0,Math.min(bodyHeight,(center?bodyHeight:0)+drag.lastY-drag.y)):0
