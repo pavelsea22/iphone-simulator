@@ -13,9 +13,35 @@ header select{max-width:calc(100vw - 180px);text-overflow:ellipsis;appearance:no
 @media(max-height:530px) and (min-width:621px){#finishes{gap:8px;flex-wrap:wrap;max-width:180px}}
 #fold{padding:0 14px;font-weight:600}#fold[hidden]{display:none}
 @media(max-width:520px){#fold{position:fixed;top:52px;right:13px;height:29px}}
+#reading{position:fixed;left:34px;top:119px;width:244px;border-radius:19px;background:#ffffffc9;box-shadow:0 4px 22px #19263809,inset 0 0 0 1px #ffffffb3;backdrop-filter:blur(18px)}
+#reading button{width:100%;justify-content:flex-start;gap:10px;padding:0 15px;height:44px;font-weight:600;font-size:14px;letter-spacing:-.2px;background:transparent;box-shadow:none}
+#reading button:hover{color:#075ebc}
+#reading button svg:last-child{margin-left:auto;width:15px;color:#71747b}
+#reading button[aria-expanded=true] svg:last-child{transform:rotate(180deg)}
+#articles{max-height:calc(100dvh - 195px);overflow:auto;overscroll-behavior:contain;padding:0 8px 8px}
+#articles a{position:relative;display:block;padding:12px 28px 12px 10px;line-height:1.36;color:#23252a;font-weight:500;text-decoration:none;letter-spacing:-.15px;border-radius:11px}
+#articles a:before{content:"";position:absolute;top:0;left:10px;right:10px;border-top:1px solid #1e293b14}
+#articles a:after{content:"↗";position:absolute;right:10px;top:50%;transform:translateY(-50%);color:#7a808b;font-size:16px}
+#articles small{display:block;font-size:11px;font-weight:500;letter-spacing:.15px;color:#656a73;margin-bottom:3px}
+#articles a:is(:hover,:focus-visible){background:#e8f1fc;color:#075ebc}
+#reading :focus-visible{outline:2px solid #007aff;outline-offset:-2px}
+@media(max-width:960px),(max-height:580px),(max-aspect-ratio:6/5){
+ #reading{position:static;width:auto;background:none;box-shadow:none;backdrop-filter:none}
+ #reading button{width:38px;height:38px;padding:0;justify-content:center;background:#ffffffdb;box-shadow:0 2px 5px #0001,0 6px 20px #00000009}
+ #reading button[aria-expanded=true]{background:#242529;color:white}
+ #reading button span,#reading button svg:last-child{display:none}
+ #articles{position:absolute;top:calc(100% + 10px);right:0;width:min(270px,90vw);max-height:calc(100dvh - 100px);background:#fafafaf7;box-shadow:0 6px 30px #0002;border-radius:18px;padding-top:6px}
+ #articles a:first-child:before{display:none}
+ header select{max-width:calc(100vw - 230px)}
+}
+@media(max-width:520px){#articles{top:76px}}
+@media(max-width:415px){header small{display:none}header:after{right:4px}header select{max-width:calc(100vw - 173px)}}
 </style>
 <div id=shadow></div><canvas id=view></canvas><header><select id=model aria-label="iPhone model"></select><small id=year>2007</small></header><div id=finishes role=group aria-label="Phone color"></div>
-<aside><button hidden id=fold>Unfold</button><button title="Mute audio" id=sound><svg viewBox="0 0 24 24"><path d="M3 9v6h4l6 5V4L7 9z"/><path id=waves d="M16 8q4 4 0 8M19 5q7 7 0 14"/></svg></button><button title="Controls" onclick="document.querySelector('dialog').showModal()"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9 9a3.1 3 0 1 1 5 2.4q-2 1-2 2.6M12 17h.01"/></svg></button></aside>
+<aside><button hidden id=fold>Unfold</button><section id="reading" aria-label="Further reading">
+<button type="button" aria-label="Further reading" aria-controls="articles" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg><span>Further reading</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+<div id="articles" hidden></div></section>
+<button title="Mute audio" id=sound><svg viewBox="0 0 24 24"><path d="M3 9v6h4l6 5V4L7 9z"/><path id=waves d="M16 8q4 4 0 8M19 5q7 7 0 14"/></svg></button><button title="Controls" onclick="document.querySelector('dialog').showModal()"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9 9a3.1 3 0 1 1 5 2.4q-2 1-2 2.6M12 17h.01"/></svg></button></aside>
 <nav><button id=front class=active><svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M11 5h2m-1 14h.1"/></svg>Front</button><button id=back><svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="3"/><circle cx="9" cy="6" r="1"/><path d="M5 17h14"/></svg>Back</button><i></i><button id=less title="Zoom out"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button><span id=percent>100%</span><button id=more title="Zoom in"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button><i></i><button id=reset title="Reset view"><svg viewBox="0 0 24 24"><path d="M4 10a8.3 8.3 0 1 1 1 7M4 4v6h6"/></svg></button></nav>
 <dialog><button onclick="this.parentNode.close()">Done</button><b>Using the iPhone</b><p>Choose a model at top left and tap a swatch to change its color. On iPhone Duo, use Unfold to see app shortcuts beside the current app. Weather uses <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>. Swipe to change cities. On the 3GS, swipe right from the first Home screen for Spotlight. Swipe the Home screen or tap the page dots. App Store downloads install local demos on the selected model. Hold an icon until it wiggles. Drag to rearrange, pause at an edge to switch pages, or tap × or − to remove an eligible app. Tap empty space or press Home to finish. On iOS 4 and later, pause over another app until it highlights, then release to create a folder. Open a folder to rename it. Hold an app inside and drag it to the bottom to move it out. Restore built-in apps in the App Store.</p><p>On iPhone 4S and later, swipe down from the status bar for Notification Center. Hold Home or press S for Siri. Type a request or tap the microphone for browser speech recognition.</p><p>On iPhone 6, 7, 8 and SE, swipe up from the bottom for Control Center. On phones without a Home button, swipe up to unlock or go Home, pull down from the top right for Control Center, and hold the side button for Siri. On iPhone 5 and later, use Settings to toggle Do Not Disturb or choose Notifications → Do Not Disturb to schedule quiet hours. Alerts are silenced while locked.</p><p>On iPhone 16 and 16 Pro models, press Camera Control below the side button to open Camera and again to take a photo.</p><p>In Maps, drag to pan. Pinch, double-tap, or scroll to zoom. Hold to drop a pin. Tap the arrow and choose Use My Location to request your device’s location once, or choose Set as Start on a pin. Directions previews a drive from that point.</p><p>Drag the case or background to rotate. Shift-drag to roll, right-drag to pan, scroll or pinch to zoom. Reset restores the view.</p><p>Tap apps and press the round Home button to exit. Try the top and left buttons, or use H for Home, P for power, M for silent and + / − for volume.</p><p>Use the simulated keys or a physical keyboard to type. Simulated friends reply locally, sometimes after a delay. Calls, camera, websites and online services are simulations.</p></dialog>
 <script src="wallpapers.js"></script>

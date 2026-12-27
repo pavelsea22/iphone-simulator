@@ -35,6 +35,41 @@ const bin=fs.existsSync('node_modules/.bin/esbuild')?'node_modules/.bin/esbuild'
 const script=cp.execFileSync(bin,['--bundle','--platform=node','--external:three','--format=cjs'],{maxBuffer:5000000,input:"import {weather} from './weather';import {palette} from './finishes';import {widgets} from './models';import {dnd} from './os';import {reply} from './replies';import {icon,apps} from './display';"+main+'\nglobalThis.simulator={mapZoom,hold,weather,palette,models,panel,notch,widgets,gen,unlockAudio,dnd,typing,icon,apps,reply,hit,draw,action,hardware,swipe,camera,phone,tick}'}).toString()
 new Function('require','noop',script)(require,noop)
 let sim=global.simulator;const T=require('three')
+// Exercise the real sidebar with browser storage and layout changes.
+const {readingList,mountReading}=new Function('module',cp.execFileSync(bin,['reading.js','--bundle','--platform=node','--format=cjs']).toString()+';return module.exports')({})
+for(const [name] of sim.models){
+ const links=readingList(name)
+ assert(links.length>=2&&links.length<=5,name)
+ assert.equal(new Set(links.map(row=>row[2])).size,links.length)
+ for(const [source,title,url] of links)assert(source&&title&&new URL(url).protocol==='https:',name)
+ if(name!=='iPhone 18'){
+  assert(links.some(row=>row[2].startsWith('https://www.apple.com/newsroom/')),name)
+  assert(links.some(row=>row[2].startsWith('https://support.apple.com/en-us/')),name)
+ }
+}
+{
+ const original=global.localStorage,create=document.createElement
+ global.localStorage={getItem(k){return this[k]},setItem(k,v){this[k]=v}}
+ const layout={matches:false,addEventListener(type,fn){this.change=fn}}
+ global.matchMedia=()=>layout
+ document.createElement=()=>({append:noop})
+ const button={setAttribute(k,v){this[k]=v}},list={append:noop}
+ const panel={querySelector:s=>s==='button'?button:list}
+ mountReading(panel,'iPhone 3GS')
+ assert(!list.hidden)
+ button.onclick()
+ assert(list.hidden&&button['aria-expanded']==='false')
+ mountReading(panel,'iPhone 4')
+ assert(list.hidden)
+ button.onclick()
+ layout.matches=true;layout.change()
+ assert(list.hidden)
+ button.onclick()
+ assert(!list.hidden)
+ delete global.matchMedia
+ global.localStorage=original
+ document.createElement=create
+}
 // Background and gloss alone produce two fills, even for a blank tile.
 sim.apps.forEach((label,id)=>{
  paints=0;const before=texts.length

@@ -1,3 +1,4 @@
+import {mountReading} from './reading'
 import {drawRear} from './rearMarkings'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {colorPicker} from './finishes'
@@ -9,6 +10,7 @@ const $=id=>document.getElementById(id),view=$('view'),scene=new T.Scene(),camer
 $('model').innerHTML=models.map(([name])=>'<option value="'+name+'">'+name+(name==='iPhone 18'?' (concept)':'')+'</option>').join('')
 $('model').value=model
 $('year').textContent=serial==='Concept'?'Concept':year
+if(typeof matchMedia==='function')mountReading($('reading'),model)
 document.title=model+' · '+year
 $('model').onchange=e=>{if(e.target.value!==model)location.search='?model='+encodeURIComponent(e.target.value)}
 const renderer=new T.WebGLRenderer({canvas:view,antialias:true,alpha:true})
@@ -742,7 +744,7 @@ function cancelDrag(){
 }
 view.onpointercancel=e=>{pointers.delete(e.pointerId);cancelDrag()}
 document.addEventListener('keydown',e=>{
- if(e.target===$('model')||e.metaKey||e.ctrlKey||document.querySelector('dialog').open)return
+ if(e.defaultPrevented||e.target?.closest?.('#reading')||e.target===$('model')||e.metaKey||e.ctrlKey||document.querySelector('dialog').open)return
  unlockAudio()
  if(typing(e))return
  if(ios5&&e.key.toLowerCase()==='s'&&!e.repeat){hardware('home',true);return}
