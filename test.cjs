@@ -32,7 +32,7 @@ global.document={
 }
 const main=fs.readFileSync('main.js','utf8').replace(/const renderer=.*/, 'const renderer={setSize:noop,setPixelRatio:noop,render(){scene.updateMatrixWorld();camera.updateMatrixWorld()}}')
 const bin=fs.existsSync('node_modules/.bin/esbuild')?'node_modules/.bin/esbuild':'node_modules/@esbuild/darwin-arm64/bin/esbuild'
-const script=cp.execFileSync(bin,['--bundle','--platform=node','--external:three','--format=cjs'],{maxBuffer:5000000,input:"import {weather} from './weather';import {palette} from './finishes';import {widgets} from './models';import {dnd} from './os';import {reply} from './replies';import {icon,apps} from './display';"+main+'\nglobalThis.simulator={mapZoom,hold,weather,palette,models,panel,notch,widgets,gen,unlockAudio,dnd,typing,icon,apps,reply,hit,draw,action,hardware,swipe,camera,phone,tick}'}).toString()
+const script=cp.execFileSync(bin,['--bundle','--platform=node','--external:three','--format=cjs'],{maxBuffer:5000000,input:"import {weather} from './weather';import {palette} from './finishes';import {widgets} from './models';import {dnd,open as openApp} from './os';import {reply} from './replies';import {icon,apps} from './display';"+main+'\nglobalThis.simulator={openApp,screenHeight,mapZoom,hold,weather,palette,models,panel,notch,widgets,gen,unlockAudio,dnd,typing,icon,apps,reply,hit,draw,action,hardware,swipe,camera,phone,tick}'}).toString()
 new Function('require','noop',script)(require,noop)
 let sim=global.simulator;const T=require('three')
 // Exercise the real sidebar with browser storage and layout changes.
@@ -618,7 +618,7 @@ for(const [model,version] of sim.models.slice(12)){
   sim.hardware('home');draw()
  }
  if(hasGlass){
-  tap(46,610);has('Keypad');tap(92,620);has('Contacts')
+  tap(46,610);has('Keypad');tap(160,600);has('Contacts');has('+')
   sim.hardware('home');draw()
   tap(196,610);has('Messages');tap(109,104);has('iMessage')
   sim.hardware('home');draw()
@@ -942,6 +942,32 @@ async function verify(){
  const counts=[1,2,2,2,2,2,5,3,6,4,2,6,4,4,3,6,6,4,4,6,6,5,5,3,6,4,4,5,4,4,5,4,4,2,5,3,3,3,3,4,4,2]
  for(const [i,[model]] of sim.models.entries()){
   boot(model)
+  // Exercise real screen targets across all launch versions and screen sizes.
+  const H=sim.screenHeight,ios=parseInt(sim.models[i][1].slice(4))||0
+  sim.openApp(12);draw();has('Keypad')
+  const callY=ios<7?H-77:sim.notch?H-119:H-101
+  const keyY=ios<7?(ios===6?151:128):callY-324
+  tap(65,keyY);tap(160,keyY);has('12')
+  const eraseX=ios<7?275:ios===7?295:245
+  tap(eraseX,callY);has('1')
+  tap(160,callY);has('End Call')
+  tap(160,H-44);has('Keypad')
+  tap(160,callY);has('1')
+  assert(sim.hold(eraseX,callY));draw()
+  assert(sim.hold(160,callY-(ios<7?(ios===6?74:63):81)));draw()
+  has('+')
+  sim.hardware('home');draw()
+  if(ios>=6){
+   sim.openApp(30);draw();has('Pacific Air')
+   const passY=ios<8?55:ios>=11?297:265
+   tap(120,passY);has('Sample pass');has('14A')
+   tap(286,ios===6?441:42);has('Remove Pass')
+   tap(160,238);assert(!texts.includes('Pacific Air'))
+   tap(ios<8?160:286,ios<8?H-43:45);has('Choose a sample card')
+   tap(100,180);has('Sample pass')
+   tap(40,42);has('Grand Cinema')
+   sim.hardware('home');draw()
+  }
   const names=Object.keys(sim.palette)
   assert.equal(names.length,counts[i],model)
   const picker=elements.finishes
@@ -1052,7 +1078,7 @@ async function verify(){
  sim.swipe(dragStart,{x:314,y:220},false);draw()
  sim.swipe(dragStart,{x:45,y:60},true);draw()
  assert.equal(modernBoard().grid[16],12)
- tap(267,3);tap(45,60);has('WXYZ')
+ tap(267,3);tap(45,60);has('W X Y Z')
  boot('iPhone 16');next();tap(198,224);has('Compass')
  assert(sim.hold(118,122));draw();tap(94,97);has('Delete “Compass”?');tap(222,280)
  boot('iPhone 16');next();tap(198,224);assert(!texts.includes('Compass'));has('Voice Memos')

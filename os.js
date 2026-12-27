@@ -1,3 +1,5 @@
+import {createDialer} from './dialer'
+import {createPasses} from './passes'
 import {createWallpapers} from './wallpaperSettings'
 import {createUnlock} from './unlock'
 import {createCamera} from './camera'
@@ -241,12 +243,14 @@ function settlePage(next){
  settleTime=performance.now()
  pageShift=reduceMotion?0:settleFrom
 }
-function open(i,p=0){
+export function open(i,p=0){
  if(folders[i]){p=i;i=21;folderPage=0}
  if(removed.includes(i)){notify('Restore '+apps[i]+' in the App Store');return}
  if(app===11)wallpapers.reset()
  if(app===10){drawing=false;sketch=null}
  if(i===13)mail.reset()
+ if(i===12)dialer.reset()
+ if(i===30)passes.reset()
  if(app===6)maps.cancel()
  stopPreview()
  const transition=!reduceMotion&&!locked&&!center&&!controls&&((app<0)!==(i<0))
@@ -316,6 +320,10 @@ function pointTarget(x,y,w,h,fn){
 }
 function at(x,y){return targets.findLast(b=>x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h)}
 export function hold(x,y){
+ if(app===12&&!locked&&!sleep&&!center&&!controls&&!ringing){
+  const held=at(x,y)?.fn.hold
+  if(held){held();refresh=true;return true}
+ }
  if(mapsActive()&&!at(x,y))return maps.drop(x,y)
  if(ringing||controls||center||focus||(app>=0&&app!==21)||locked||shutdown||sleep||deleting!==null||at(x,y)?.tileId===undefined)return false
  editing=refresh=true
@@ -441,7 +449,7 @@ function volumeHUD(){
 function time(d=now){return d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})}
 function status(overlay=false){
  if(notch){
-  const light=locked||app<0||overlay||iosMajor>=16&&app===42||app===siriId||app===7||app===3||app===5||app===9||iosMajor<16&&app===8&&page===1
+  const light=app===30&&!liquid||locked||app<0||overlay||iosMajor>=16&&app===42||app===siriId||app===7||app===3||app===5||app===9||iosMajor<16&&app===8&&page===1
   const ink=light?'white':'#111'
   if(!light)box(0,-topInset,320,38,liquid?'#f2f2f7':'#f8f8f8')
   if(overlay&&center)txt(airplane?'':'AT&T',41,3,11)
@@ -458,7 +466,7 @@ function status(overlay=false){
   if(dnd())txt('☾',68,2,12,ink)
   return
  }
- if(flat)return status8(locked?'':time(),locked||app<0||center||app===siriId||app===7||app===3||app===5||app===9,wifi,dnd(),playing,airplane,mobileData)
+ if(flat)return status8(locked?'':time(),app===30||locked||app<0||center||app===siriId||app===7||app===3||app===5||app===9,wifi,dnd(),playing,airplane,mobileData)
  box(0,0,320,20,app<0||locked?'#000':grad(0,20,'#333','#000'))
  for(let j=0;j<5;j++)box(4+j*3.6,15-j*2.5,2.6,2+j*2.5,'white')
  txt('AT&T',42,11,12)
@@ -994,7 +1002,7 @@ function contactList(){
   contactDraft=['','','',''];selectField(0)
  })
  peopleRows(65,57,(name,i,y,h)=>row(y,name,contacts[i].phone||contacts[i].email,()=>{
-  if(phone){input=name;page=0;listOffset=0}
+  if(phone){input=contacts[i].phone||name;page=0;listOffset=0}
   else page=i+1
  },h))
 }
@@ -1239,49 +1247,21 @@ function dial(){
  box(0,20,320,bodyHeight,grad(20,bodyHeight,'#426583','#061728'));txt(input,160,110,32);txt(page===2?'Simulated FaceTime':'Simulated call',160,166);if(page===2)landscape(2,218,172);const elapsed=Math.floor((Date.now()-call)/1000);txt([Math.floor(elapsed/60),elapsed%60].map(v=>String(v).padStart(2,'0')).join(':'),160,198)
  btn(46,408+extra,228,56,'End Call',()=>{call=0;page=0;input='';tone(300)},red,23);return
  }
- if(liquid&&!page){
-  box(0,20,320,bodyHeight,'white')
-  txt(input,160,92,32,'#111',400,'center',275)
-  ;[...'123456789*0#'].forEach((n,j)=>{
-   const x=77+j%3*83,y=172+Math.floor(j/3)*79
-   dot(x,y,34,'#f0f0f3')
-   txt(n,x,y-4,30,'#111',400)
-   txt(['','ABC','DEF','GHI','JKL','MNO','PQRS','TUV','WXYZ','','+',''][j],x,y+16,9,'#111')
-   target(x-35,y-35,70,70,()=>{input+=n;tone(740)})
-  })
-  dot(160,490,33,'#31c858')
-  proportional(160,()=>{
-   c.save();c.translate(137,467);c.scale(.8,.8)
-   path('M9 13Q15 5 19 10L24 19Q25 22 20 25Q24 33 32 37Q35 32 38 33L47 38Q52 42 44 48C34 53 4 23 9 13','white');c.restore()
-  })
-  target(124,455,72,70,()=>{if(input){call=Date.now();tone(440,.6)}})
-  if(input){txt('⌫',243,490,22,'#555');target(209,456,68,68,()=>input=input.slice(0,-1))}
-  glassTabs(['Contacts','Keypad'],1,i=>page=1-i)
-  return
- }
  if(page)return contactList()
- if(flat){
-  box(0,20,320,548,'white');txt(input,160,78,30,'#111',300)
-  ;[...'123456789*0#'].forEach((n,j)=>{
-   const x=74+j%3*86,y=145+Math.floor(j/3)*78
-   dot(x,y,32,'#999');dot(x,y,31.2,'white');txt(n,x,y-4,27,'#111',300)
-   txt(['','ABC','DEF','GHI','JKL','MNO','PQRS','TUV','WXYZ','','+',''][j],x,y+15,9,'#111')
-   target(x-34,y-34,68,68,()=>{input+=n;tone(740)})
-  })
-  dot(160,460,31,'#4cd964');icon(12,132,432,now)
-  target(125,425,70,70,()=>{if(input){call=Date.now();tone(440,.6)}})
-  txt('⌫',247,460,22,'#555');target(214,430,66,60,()=>input=input.slice(0,-1))
-  txt('Contacts',160,536,15,'#007aff',400);target(90,506,140,56,()=>page=1)
-  return
- }
- box(0,20,320,bodyHeight,'#131a23');txt(input,160,65,31)
- ;[...'123456789*0#'].forEach((n,j)=>{
- let x=4+j%3*105,y=109+Math.floor(j/3)*(71+extra/4)
- btn(x,y,102,69+extra/4,n,()=>{input+=n;tone([697,770,852,941][Math.floor(j/3)],.2);tone([1209,1336,1477][j%3],.2)},['#475367','#202b3d','#111722'],32)
- txt(['','ABC','DEF','GHI','JKL','MNO','PQRS','TUV','WXYZ','','+',''][j],x+51,y+58+extra/8,10)
- })
- btn(4,399+extra,85,65,'Contacts',()=>page=1);btn(92,399+extra,136,65,'Call',()=>{if(input){call=Date.now();tone(440,.6)}},green,24);btn(231,399+extra,85,65,'⌫',()=>input=input.slice(0,-1),blue,25)
+ dialer.draw(input,on=>{page=on?1:0;listOffset=0})
 }
+const dialer=createDialer({target,tone,contacts,bar,row,
+ change:value=>input=value,
+ start:number=>{input=number;call=Date.now();tone(440,.6)},
+ add:number=>{page=1;contactDraft=['','',number,''];selectField(0)}
+})
+// The 8 and X share a release year but have separate card stacks.
+const passKey='passes:'+model
+let storedPasses
+try{storedPasses=JSON.parse(localStorage[passKey])}catch{}
+const passes=createPasses({target,stored:storedPasses,save(){
+ try{localStorage[passKey]=JSON.stringify(passes.ids)}catch{}
+}})
 function previewTone(id){
  stopPreview()
  if(silent||muted||!vol)return notify('Sound is off')
@@ -2358,25 +2338,7 @@ function extraApp(){
   c.save();c.translate(23,122);c.scale(.3,.23);landscape(3,0,400);c.restore()
   target(18,87,107,133,()=>page=1)
  }break
- case 30:{
-  box(0,20,320,bodyHeight,grad(20,bodyHeight,'#474950','#16171b'))
-  bar(apps[30],page?'Back':null,()=>page=0)
-  const passes=[['Pacific Air','SEA   ✈   SFO','Gate C12     Seat 14A','#196d9a'],['Market Coffee','Coffee Card','Balance   $12.50','#347948'],['Grand Cinema','Evening Show','Screen 2     Row F','#aa462b']]
-  passes.forEach(([name,title,detail,color],j)=>{
-   if(page&&page!==j+1)return
-   const y=page?90:90+j*134
-   box(12,y,296,page?408:173,color,12)
-   txt(name,30,y+28,18,'white',700,'left')
-   txt(title,160,y+72,27);txt(detail,160,y+107,16)
-   if(page){
-    box(35,y+201,250,122,'white',8)
-    for(let x=48;x<270;x+=5)box(x,y+217,1+(x*j+x*x)%4,88,'black')
-    txt('Sample pass',160,y+362,14)
-   }
-   target(12,y,296,173,()=>page=j+1)
-  })
-  break
- }
+ case 30:return passes.draw()
  case 42:{
   if(iosMajor>=16)return modernSearch()
   if(year===2009){
