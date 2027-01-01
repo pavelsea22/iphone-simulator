@@ -676,6 +676,32 @@ for(const [model] of sim.models){
   assert(shader.fragmentShader.includes('float hole='),model+' missing eject hole')
  }
 }
+// Count actual Three.js texture invalidations during a short drag, independently
+// of the GPU or the host browser's frame rate.
+for(const open of [false,true]){
+ boot('iPhone Duo')
+ if(open)elements.fold.onclick()
+ sim.tick()
+ const texture=sim.phone.children.find(o=>o.visible&&o.position.z===5.59).material.map
+ const pointer={pointerId:3,clientX:12,clientY:100,button:0,preventDefault:noop}
+ const view=elements.view,initial=texture.version,pose=sim.phone.quaternion.clone()
+ view.onpointerdown({...pointer})
+ for(let i=0;i<40;i++){
+  clock+=16
+  pointer.clientX+=5
+  view.onpointermove({...pointer})
+  sim.tick()
+ }
+ const moving=texture.version-initial
+ view.onpointerup(pointer);sim.tick()
+ assert.equal(moving,0,'Duo rotation should reuse the screen texture')
+ assert.equal(texture.version-initial,1,'Glass highlights should settle on release')
+ assert(sim.phone.quaternion.angleTo(pose)>1)
+ elements.front.onclick()
+ for(let i=0;i<40;i++){clock+=16;sim.tick()}
+ assert.equal(texture.version-initial,2,'Front animation should refresh tilt only at rest')
+ assert(sim.phone.quaternion.angleTo(pose)<.001)
+}
 // Duo switches display geometry and hit regions without resetting the app.
 boot('iPhone Duo')
 const hinge=sim.phone.getObjectByName('hinge')

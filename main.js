@@ -723,6 +723,7 @@ view.onpointermove=e=>{
  else if(drag.id==='launcher')return
  else if(drag.id==='screen'){swipe(drag,hit(e),false)}
  else{
+ drag.rotating=true
  target=null;phone.quaternion.premultiply(new T.Quaternion().setFromEuler(new T.Euler(...(e.shiftKey?[0,0,dx*.01]:[dy*.009,dx*.009,0]))));dirty=true
  }
 }
@@ -759,7 +760,11 @@ function tick(){
  if(drag?.id==='screen'&&!drag.ink&&!drag.pan&&!drag.moved&&drag.held===undefined&&performance.now()-drag.time>=600){
   drag.held=hold(drag.x,drag.y)
  }
- let state=draw(drag,phone.quaternion)
+ // Duo's inner display composites two panes into a 5 MP texture. During a
+ // turn, let WebGL handle glare and defer only the canvas-based glass tilt.
+ // draw still runs every frame for input, timers and live app content.
+ const turning=duo&&(target||drag?.rotating)
+ const state=draw(drag,turning?null:phone.quaternion)
  if(state){glow.visible=state.torchOn;(unfolded?openedScreen:screen).material.map.needsUpdate=true;if(muteMark)muteMark.visible=state.silent;if(mute)mute.position.z=(recent?mid-1.1:flat?1:0)+(state.silent?.35:1.6);dirty=true}
  if(dirty){
  $('front').classList.toggle('active',Math.abs(phone.quaternion.w)>.999)
